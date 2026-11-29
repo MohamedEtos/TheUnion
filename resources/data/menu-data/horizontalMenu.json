@@ -26,6 +26,12 @@
       "slug": "",
       "submenu": [
         {
+          "url": "print-calculator",
+          "name": "حاسبة الطباعة",
+          "icon": "printer",
+          "slug": "print-calculator"
+        },
+        {
           "url": "app/email",
           "name": "Email",
           "icon": "mail",
