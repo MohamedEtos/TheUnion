@@ -16,33 +16,56 @@
         </div>
         <div class="card-body pt-2">
           <form id="printCalcForm" onsubmit="return false;">
-            <!-- Paper & Meter Settings -->
+            <!-- Print Material & Paper & Meter Settings -->
             <div class="row g-1 mb-1">
-              <div class="col-md-4 col-12">
+              <div class="col-md-3 col-12">
+                <label class="form-label" for="printType">خامة / نوع الطباعة</label>
+                <div class="input-group">
+                  <select id="printType" class="form-select"></select>
+                  <button type="button" id="addPrintTypeBtn" class="btn btn-outline-primary px-75" title="إضافة خامة طباعة جديدة">+</button>
+                </div>
+              </div>
+
+              <div class="col-md-3 col-12">
                 <label class="form-label" for="meterPrice">سعر المتر</label>
                 <div class="input-group">
                   <input type="number" step="0.01" min="0" id="meterPrice" class="form-control calc-input" value="200" />
                   <span class="input-group-text">ج.م</span>
                 </div>
-                <small class="text-muted">سعر المتر الطولي للرول</small>
               </div>
 
-              <div class="col-md-4 col-12">
-                <label class="form-label" for="paperWidth">عرض الورق (الرول)</label>
+              <div class="col-md-3 col-12">
+                <label class="form-label" for="paperWidth">عرض الورق</label>
                 <div class="input-group">
                   <input type="number" step="0.1" min="1" id="paperWidth" class="form-control calc-input" value="60" />
                   <span class="input-group-text">سم</span>
                 </div>
-                <small class="text-muted">الافتراضي 60 سم</small>
               </div>
 
-              <div class="col-md-4 col-12">
+              <div class="col-md-3 col-12">
                 <label class="form-label" for="wastePercent">نسبة الهدر</label>
                 <div class="input-group">
                   <input type="number" step="0.1" min="0" id="wastePercent" class="form-control calc-input" value="10" />
                   <span class="input-group-text">%</span>
                 </div>
-                <small class="text-muted">تُضاف على سعر كل قطعة</small>
+              </div>
+            </div>
+
+            <!-- Inline Add New Printing Material Box (hidden by default) -->
+            <div id="newPrintTypeBox" class="border rounded p-1 mb-1 bg-light d-none">
+              <div class="row g-1 align-items-end">
+                <div class="col-md-5 col-12">
+                  <label class="form-label" for="newPrintTypeName">اسم خامة الطباعة الجديدة</label>
+                  <input type="text" id="newPrintTypeName" class="form-control form-control-sm" placeholder="مثال: جليتر، فويل..." />
+                </div>
+                <div class="col-md-4 col-8">
+                  <label class="form-label" for="newPrintTypePrice">سعر المتر</label>
+                  <input type="number" step="0.01" min="0" id="newPrintTypePrice" class="form-control form-control-sm" placeholder="200" />
+                </div>
+                <div class="col-md-3 col-4 d-flex gap-50">
+                  <button type="button" id="saveNewPrintTypeBtn" class="btn btn-sm btn-primary w-100">حفظ</button>
+                  <button type="button" id="cancelNewPrintTypeBtn" class="btn btn-sm btn-outline-secondary">×</button>
+                </div>
               </div>
             </div>
 
@@ -96,15 +119,15 @@
             </div>
 
             <div id="pressSettingsWrapper" class="row g-1">
-              <div class="col-md-4 col-12">
+              <div class="col-md-3 col-12">
                 <label class="form-label" for="pressConditionType">شرط المقاس</label>
                 <select id="pressConditionType" class="form-select calc-input">
-                  <option value="area" selected>المساحة أكبر من (سم²)</option>
-                  <option value="maxSide">أكبر ضلع أكبر من (سم)</option>
+                  <option value="area" selected>المساحة أكبر من</option>
+                  <option value="maxSide">أكبر ضلع أكبر من</option>
                 </select>
               </div>
 
-              <div class="col-md-4 col-12">
+              <div class="col-md-3 col-12">
                 <label class="form-label" for="pressThreshold">الحد المتغير</label>
                 <div class="input-group">
                   <input type="number" step="0.1" min="0" id="pressThreshold" class="form-control calc-input" value="250" />
@@ -112,10 +135,18 @@
                 </div>
               </div>
 
-              <div class="col-md-4 col-12">
-                <label class="form-label" for="pressPrice">سعر الكبس للقطعة</label>
+              <div class="col-md-3 col-12">
+                <label class="form-label" for="pressPrice">كبس (أكبر من الحد)</label>
                 <div class="input-group">
                   <input type="number" step="0.01" min="0" id="pressPrice" class="form-control calc-input" value="15" />
+                  <span class="input-group-text">ج.م</span>
+                </div>
+              </div>
+
+              <div class="col-md-3 col-12">
+                <label class="form-label" for="pressPriceBelow">كبس (أقل من الحد)</label>
+                <div class="input-group">
+                  <input type="number" step="0.01" min="0" id="pressPriceBelow" class="form-control calc-input" value="1" />
                   <span class="input-group-text">ج.م</span>
                 </div>
               </div>
@@ -140,11 +171,15 @@
     <div class="col-lg-5 col-12">
       <div class="card">
         <div class="card-header border-bottom d-flex justify-content-between align-items-center">
-          <h4 class="card-title mb-0">ملخص التكلفة</h4>
-          <span id="pressStatusBadge" class="badge rounded-pill badge-light-success">الكبس مضاف</span>
+          <h4 class="card-title mb-0">ملخص تكلفة الطباعة</h4>
+          <span id="pressStatusBadge" class="badge rounded-pill badge-light-success">كبس أكبر من الحد</span>
         </div>
         <div class="card-body pt-2">
           <ul class="list-group list-group-flush mb-1">
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+              <span class="text-muted">نوع الطباعة</span>
+              <strong id="resPrintType">DTF</strong>
+            </li>
             <li class="list-group-item d-flex justify-content-between align-items-center px-0">
               <span class="text-muted">مساحة المتر الطولي (<span id="resPaperWidth">60</span> × 100)</span>
               <strong id="resMeterArea">6,000 سم²</strong>
@@ -175,7 +210,7 @@
             </li>
           </ul>
 
-          <div class="bg-light-primary rounded p-150 p-1 mb-1">
+          <div class="bg-light-primary rounded p-1 mb-1">
             <div class="d-flex justify-content-between align-items-center mb-50">
               <span class="fw-bolder font-medium-1">إجمالي سعر القطعة الواحدة</span>
               <h3 class="text-primary fw-bolder mb-0" id="resUnitTotal">26.00 ج.م</h3>
@@ -190,7 +225,7 @@
     </div>
   </div>
 
-  <!-- Saved Items Comparison Table -->
+  <!-- Saved Items Table -->
   <div class="row">
     <div class="col-12">
       <div class="card">
@@ -205,6 +240,7 @@
             <thead>
               <tr>
                 <th>#</th>
+                <th>نوع الطباعة</th>
                 <th>المقاس (طول × عرض)</th>
                 <th>المساحة</th>
                 <th>الكمية</th>
@@ -217,15 +253,15 @@
             </thead>
             <tbody id="calcHistoryBody">
               <tr id="emptyHistoryRow">
-                <td colspan="9" class="text-center text-muted py-2">
-                  لا توجد عناصر مضافة بعد — اضغط على "إضافة للجدول" لتجميع أكثر من مقاس.
+                <td colspan="10" class="text-center text-muted py-2">
+                  لا توجد عناصر مضافة بعد — اضغط على "إضافة للجدول" لتجميع أكثر من مقاس أو نوع طباعة.
                 </td>
               </tr>
             </tbody>
             <tfoot id="calcHistoryFoot" class="d-none">
               <tr class="table-light fw-bolder">
-                <td colspan="7" class="text-end">إجمالي الجدول الكلي:</td>
-                <td colspan="2" id="tableTotalSum" class="text-primary">0.00 ج.م</td>
+                <td colspan="8" class="text-end">إجمالي الجدول الكلي:</td>
+                <td colspan="2" id="tableTotalSum" class="text-primary fs-5">0.00 ج.م</td>
               </tr>
             </tfoot>
           </table>
@@ -240,8 +276,27 @@
 <script>
   document.addEventListener('DOMContentLoaded', function () {
     const STORAGE_KEY = 'theunion_print_calc_settings';
+    const PRINT_TYPES_KEY = 'theunion_print_material_types';
+    const TABLE_KEY = 'theunion_calc_table_items_v2';
+
+    const DEFAULT_PRINT_TYPES = [
+      { name: 'DTF', price: 200 },
+      { name: 'فينيل', price: 250 },
+      { name: 'فوم', price: 300 },
+      { name: 'ربر', price: 280 },
+      { name: 'سبليميشن', price: 150 },
+      { name: 'UV', price: 350 },
+    ];
 
     const els = {
+      printType: document.getElementById('printType'),
+      addPrintTypeBtn: document.getElementById('addPrintTypeBtn'),
+      newPrintTypeBox: document.getElementById('newPrintTypeBox'),
+      newPrintTypeName: document.getElementById('newPrintTypeName'),
+      newPrintTypePrice: document.getElementById('newPrintTypePrice'),
+      saveNewPrintTypeBtn: document.getElementById('saveNewPrintTypeBtn'),
+      cancelNewPrintTypeBtn: document.getElementById('cancelNewPrintTypeBtn'),
+
       meterPrice: document.getElementById('meterPrice'),
       paperWidth: document.getElementById('paperWidth'),
       wastePercent: document.getElementById('wastePercent'),
@@ -253,10 +308,12 @@
       pressThreshold: document.getElementById('pressThreshold'),
       pressThresholdUnit: document.getElementById('pressThresholdUnit'),
       pressPrice: document.getElementById('pressPrice'),
+      pressPriceBelow: document.getElementById('pressPriceBelow'),
       pressSettingsWrapper: document.getElementById('pressSettingsWrapper'),
       rollWidthAlert: document.getElementById('rollWidthAlert'),
       alertPaperWidth: document.getElementById('alertPaperWidth'),
 
+      resPrintType: document.getElementById('resPrintType'),
       resPaperWidth: document.getElementById('resPaperWidth'),
       resMeterArea: document.getElementById('resMeterArea'),
       resCm2Price: document.getElementById('resCm2Price'),
@@ -280,23 +337,74 @@
       tableTotalSum: document.getElementById('tableTotalSum'),
     };
 
+    let printTypes = [];
     let savedItems = [];
 
     function loadSettings() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const data = JSON.parse(raw);
-        if (data.meterPrice !== undefined) els.meterPrice.value = data.meterPrice;
-        if (data.paperWidth !== undefined) els.paperWidth.value = data.paperWidth;
-        if (data.wastePercent !== undefined) els.wastePercent.value = data.wastePercent;
-        if (data.enablePress !== undefined) els.enablePress.checked = Boolean(data.enablePress);
-        if (data.pressConditionType) els.pressConditionType.value = data.pressConditionType;
-        if (data.pressThreshold !== undefined) els.pressThreshold.value = data.pressThreshold;
-        if (data.pressPrice !== undefined) els.pressPrice.value = data.pressPrice;
+        const rawTypes = localStorage.getItem(PRINT_TYPES_KEY);
+        printTypes = rawTypes ? JSON.parse(rawTypes) : DEFAULT_PRINT_TYPES.slice();
+        if (!Array.isArray(printTypes) || printTypes.length === 0) {
+          printTypes = DEFAULT_PRINT_TYPES.slice();
+        }
       } catch (e) {
-        // Ignore invalid localStorage data
+        printTypes = DEFAULT_PRINT_TYPES.slice();
       }
+
+      renderPrintTypeSelect();
+
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const data = JSON.parse(raw);
+          if (data.selectedPrintType && printTypes.some((t) => t.name === data.selectedPrintType)) {
+            els.printType.value = data.selectedPrintType;
+          }
+          const activeType = printTypes.find((t) => t.name === els.printType.value);
+          if (activeType) {
+            els.meterPrice.value = activeType.price;
+          } else if (data.meterPrice !== undefined) {
+            els.meterPrice.value = data.meterPrice;
+          }
+
+          if (data.paperWidth !== undefined) els.paperWidth.value = data.paperWidth;
+          if (data.wastePercent !== undefined) els.wastePercent.value = data.wastePercent;
+          if (data.enablePress !== undefined) els.enablePress.checked = Boolean(data.enablePress);
+          if (data.pressConditionType) els.pressConditionType.value = data.pressConditionType;
+          if (data.pressThreshold !== undefined) els.pressThreshold.value = data.pressThreshold;
+          if (data.pressPrice !== undefined) els.pressPrice.value = data.pressPrice;
+          if (data.pressPriceBelow !== undefined) els.pressPriceBelow.value = data.pressPriceBelow;
+        } else if (printTypes[0]) {
+          els.meterPrice.value = printTypes[0].price;
+        }
+
+        const rawTable = localStorage.getItem(TABLE_KEY);
+        savedItems = rawTable ? JSON.parse(rawTable) : [];
+      } catch (e) {
+        savedItems = [];
+      }
+    }
+
+    function renderPrintTypeSelect(selectName = null) {
+      const currentVal = selectName || els.printType.value;
+      els.printType.innerHTML = '';
+      printTypes.forEach((type) => {
+        const opt = document.createElement('option');
+        opt.value = type.name;
+        opt.textContent = type.name;
+        els.printType.appendChild(opt);
+      });
+      if (currentVal && printTypes.some((t) => t.name === currentVal)) {
+        els.printType.value = currentVal;
+      } else if (printTypes[0]) {
+        els.printType.value = printTypes[0].name;
+      }
+    }
+
+    function savePrintTypes() {
+      try {
+        localStorage.setItem(PRINT_TYPES_KEY, JSON.stringify(printTypes));
+      } catch (e) {}
     }
 
     function saveSettings() {
@@ -304,6 +412,7 @@
         localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({
+            selectedPrintType: els.printType.value,
             meterPrice: els.meterPrice.value,
             paperWidth: els.paperWidth.value,
             wastePercent: els.wastePercent.value,
@@ -311,11 +420,16 @@
             pressConditionType: els.pressConditionType.value,
             pressThreshold: els.pressThreshold.value,
             pressPrice: els.pressPrice.value,
+            pressPriceBelow: els.pressPriceBelow.value,
           })
         );
-      } catch (e) {
-        // Ignore storage errors
-      }
+      } catch (e) {}
+    }
+
+    function saveTableItems() {
+      try {
+        localStorage.setItem(TABLE_KEY, JSON.stringify(savedItems));
+      } catch (e) {}
     }
 
     function num(el, fallback = 0) {
@@ -330,7 +444,16 @@
       });
     }
 
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
     function compute() {
+      const printType = els.printType.value || 'DTF';
       const meterPrice = num(els.meterPrice, 0);
       const paperWidth = Math.max(num(els.paperWidth, 60), 1);
       const wastePercent = num(els.wastePercent, 10);
@@ -338,7 +461,7 @@
       const width = num(els.pieceWidth, 0);
       const qty = Math.max(parseInt(els.quantity.value, 10) || 1, 1);
 
-      const meterArea = paperWidth * 100; // 1 meter = 100 cm * roll width
+      const meterArea = paperWidth * 100;
       const cm2Price = meterPrice / meterArea;
       const pieceArea = length * width;
       const baseCost = pieceArea * cm2Price;
@@ -348,19 +471,25 @@
       const pressEnabled = els.enablePress.checked;
       const conditionType = els.pressConditionType.value;
       const threshold = num(els.pressThreshold, 0);
-      const pressPrice = num(els.pressPrice, 0);
+      const pressPriceAbove = num(els.pressPrice, 0);
+      const pressPriceBelow = num(els.pressPriceBelow, 1);
 
       els.pressThresholdUnit.textContent = conditionType === 'area' ? 'سم²' : 'سم';
       els.pressSettingsWrapper.style.opacity = pressEnabled ? '1' : '0.5';
 
       const metricValue = conditionType === 'area' ? pieceArea : Math.max(length, width);
-      const pressApplied = pressEnabled && pieceArea > 0 && metricValue > threshold;
-      const appliedPressCost = pressApplied ? pressPrice : 0;
+      const isAboveThreshold = metricValue > threshold;
+
+      let appliedPressCost = 0;
+      if (pressEnabled && pieceArea > 0) {
+        appliedPressCost = isAboveThreshold ? pressPriceAbove : pressPriceBelow;
+      }
 
       const unitTotal = printWithWaste + appliedPressCost;
       const grandTotal = unitTotal * qty;
 
       // Update UI
+      els.resPrintType.textContent = printType;
       els.resPaperWidth.textContent = fmt(paperWidth, 0);
       els.resMeterArea.textContent = fmt(meterArea, 0) + ' سم²';
       els.resCm2Price.textContent = fmt(cm2Price, 4) + ' ج.م';
@@ -369,7 +498,7 @@
       els.resWastePercent.textContent = fmt(wastePercent, 1);
       els.resWasteCost.textContent = '+ ' + fmt(wasteCost) + ' ج.م';
       els.resPrintWithWaste.textContent = fmt(printWithWaste) + ' ج.م';
-      els.resPressCost.textContent = pressApplied ? '+ ' + fmt(appliedPressCost) + ' ج.م' : '0.00 ج.م';
+      els.resPressCost.textContent = appliedPressCost > 0 ? '+ ' + fmt(appliedPressCost) + ' ج.م' : '0.00 ج.م';
       els.resUnitTotal.textContent = fmt(unitTotal) + ' ج.م';
       els.resQty.textContent = qty;
       els.resGrandTotal.textContent = fmt(grandTotal) + ' ج.م';
@@ -379,15 +508,18 @@
       if (!pressEnabled) {
         els.pressStatusBadge.classList.add('badge-light-secondary');
         els.pressStatusBadge.textContent = 'الكبس معطل';
-      } else if (pressApplied) {
+      } else if (pieceArea <= 0) {
+        els.pressStatusBadge.classList.add('badge-light-secondary');
+        els.pressStatusBadge.textContent = 'أدخل المقاس';
+      } else if (isAboveThreshold) {
         els.pressStatusBadge.classList.add('badge-light-success');
-        els.pressStatusBadge.textContent = 'تم إضافة الكبس';
+        els.pressStatusBadge.textContent = `كبس أكبر من الحد (+${fmt(appliedPressCost)})`;
       } else {
-        els.pressStatusBadge.classList.add('badge-light-warning');
-        els.pressStatusBadge.textContent = 'أقل من حد الكبس';
+        els.pressStatusBadge.classList.add('badge-light-info');
+        els.pressStatusBadge.textContent = `كبس أقل من الحد (+${fmt(appliedPressCost)})`;
       }
 
-      // Roll width warning if both sides exceed paper width
+      // Roll width warning
       els.alertPaperWidth.textContent = fmt(paperWidth, 0);
       if (length > paperWidth && width > paperWidth) {
         els.rollWidthAlert.classList.remove('d-none');
@@ -396,6 +528,7 @@
       }
 
       return {
+        printType,
         length,
         width,
         pieceArea,
@@ -424,6 +557,7 @@
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${index + 1}</td>
+          <td><span class="badge badge-light-primary">${escapeHtml(item.printType || 'DTF')}</span></td>
           <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
           <td>${fmt(item.pieceArea, 1)} سم²</td>
           <td>${item.qty}</td>
@@ -445,6 +579,59 @@
       els.clearTableBtn.classList.remove('d-none');
     }
 
+    // When print material changes, load its saved meter price
+    els.printType.addEventListener('change', () => {
+      const selected = printTypes.find((t) => t.name === els.printType.value);
+      if (selected) {
+        els.meterPrice.value = selected.price;
+      }
+      saveSettings();
+      compute();
+    });
+
+    // When meterPrice changes, update the active print material's price too
+    els.meterPrice.addEventListener('input', () => {
+      const selected = printTypes.find((t) => t.name === els.printType.value);
+      if (selected) {
+        selected.price = num(els.meterPrice, 0);
+        savePrintTypes();
+      }
+    });
+
+    // Add new printing material inline toggle
+    els.addPrintTypeBtn.addEventListener('click', () => {
+      els.newPrintTypeBox.classList.toggle('d-none');
+      els.newPrintTypeName.focus();
+    });
+
+    els.cancelNewPrintTypeBtn.addEventListener('click', () => {
+      els.newPrintTypeBox.classList.add('d-none');
+      els.newPrintTypeName.value = '';
+      els.newPrintTypePrice.value = '';
+    });
+
+    els.saveNewPrintTypeBtn.addEventListener('click', () => {
+      const name = els.newPrintTypeName.value.trim();
+      const price = num(els.newPrintTypePrice, 200);
+      if (!name) return;
+
+      const existing = printTypes.find((t) => t.name === name);
+      if (existing) {
+        existing.price = price;
+      } else {
+        printTypes.push({ name, price });
+      }
+      savePrintTypes();
+      renderPrintTypeSelect(name);
+      els.meterPrice.value = price;
+      els.newPrintTypeBox.classList.add('d-none');
+      els.newPrintTypeName.value = '';
+      els.newPrintTypePrice.value = '';
+      saveSettings();
+      compute();
+    });
+
+    // All calculation inputs
     document.querySelectorAll('.calc-input').forEach((input) => {
       input.addEventListener('input', () => {
         saveSettings();
@@ -456,13 +643,16 @@
       });
     });
 
+    // Add item to table
     els.addToListBtn.addEventListener('click', () => {
       const current = compute();
       if (current.pieceArea <= 0) return;
       savedItems.push(current);
+      saveTableItems();
       renderTable();
     });
 
+    // Reset dimensions
     els.resetCalcBtn.addEventListener('click', () => {
       els.pieceLength.value = '';
       els.pieceWidth.value = '';
@@ -470,21 +660,26 @@
       compute();
     });
 
+    // Clear table
     els.clearTableBtn.addEventListener('click', () => {
       savedItems = [];
+      saveTableItems();
       renderTable();
     });
 
+    // Delete single row
     els.calcHistoryBody.addEventListener('click', (e) => {
       const btn = e.target.closest('.remove-row-btn');
       if (!btn) return;
       const idx = parseInt(btn.dataset.index, 10);
       savedItems.splice(idx, 1);
+      saveTableItems();
       renderTable();
     });
 
     loadSettings();
     compute();
+    renderTable();
   });
 </script>
 @endsection
