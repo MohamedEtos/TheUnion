@@ -7,6 +7,7 @@
 
 <html class="loading {{($configData['theme'] === 'light') ? '' : $configData['layoutTheme'] }}"
 lang="@if(session()->has('locale')){{session()->get('locale')}}@else{{$configData['defaultLanguage']}}@endif"
+dir="{{ $configData['direction'] === 'rtl' ? 'rtl' : 'ltr' }}"
 data-textdirection="{{ $configData['direction'] === 'rtl' ? 'rtl' : 'ltr' }}"
 @if($configData['theme'] === 'dark') data-layout="dark-layout"@endif>
 

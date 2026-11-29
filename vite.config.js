@@ -2,14 +2,30 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 import laravel from 'laravel-vite-plugin';
+import rtlcss from 'rtlcss';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+const rtlcssPlugin = () => ({
+    postcssPlugin: 'vite-rtlcss',
+    Once(root, { result, postcss }) {
+        const from = result.opts?.from || '';
+        if (/custom-rtl\.scss|style-rtl\.scss/i.test(from)) {
+            return;
+        }
+        const rtlRoot = postcss.parse(rtlcss.process(root.toString()), { from });
+        root.removeAll();
+        root.append(rtlRoot.nodes);
+    },
+});
+rtlcssPlugin.postcss = true;
 
 export default defineConfig({
     plugins: [
         laravel({
             input: [
                 // Default entries
+                'resources/css/CustomStyle.css',
                 'resources/sass/app.scss',
                 'resources/js/app.js',
 
@@ -170,6 +186,9 @@ export default defineConfig({
         }),
     ],
     css: {
+        postcss: {
+            plugins: [rtlcssPlugin()],
+        },
         preprocessorOptions: {
             scss: {
                 loadPaths: [

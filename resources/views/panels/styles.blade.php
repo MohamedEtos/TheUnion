@@ -9,6 +9,8 @@
 <!-- END: Vendor CSS-->
 
 <!-- BEGIN: Theme CSS-->
+ 
+@vite('resources/css/CustomStyle.css')
 @vite('resources/scss/core.scss')
 @vite('resources/scss/base/themes/dark-layout.scss')
 @vite('resources/scss/base/themes/bordered-layout.scss')
