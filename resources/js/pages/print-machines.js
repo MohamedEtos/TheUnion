@@ -87,9 +87,16 @@ document.addEventListener('DOMContentLoaded', function () {
       const items = Array.isArray(order.items) ? order.items : [];
       const customerName = order.customer ? order.customer.name : '-';
       const isPrinting = order.status === 'printing';
-      const confirmedCount = items.filter((i) => i.is_confirmed).length;
       const completedCount = items.filter((i) => i.status === 'completed').length;
-      const allConfirmed = items.length > 0 && confirmedCount === items.length;
+      const allCompleted = items.length > 0 && completedCount === items.length;
+      const hasStartedOrPartial = isPrinting || completedCount > 0;
+
+      let borderClass = '';
+      if (allCompleted) {
+        borderClass = 'is-all-completed';
+      } else if (hasStartedOrPartial) {
+        borderClass = 'is-partial';
+      }
 
       const statusBadge = isPrinting
         ? '<span class="badge rounded-pill badge-light-success">قيد التشغيل على الماكينة</span>'
@@ -98,12 +105,6 @@ document.addEventListener('DOMContentLoaded', function () {
       const rowsHtml = items
         .map((item, idx) => {
           const isCompleted = item.status === 'completed';
-          const rowClasses = [
-            isCompleted ? 'item-completed' : '',
-            !isCompleted && item.is_confirmed ? 'item-confirmed' : '',
-          ]
-            .filter(Boolean)
-            .join(' ');
 
           const imageCell = item.image_url
             ? `<img src="${escapeHtml(item.image_url)}" alt="صورة" class="print-thumb" data-full-url="${escapeHtml(item.image_url)}" data-title="عملية #${escapeHtml(order.operation_number)} - ${escapeHtml(item.print_type)}" />`
@@ -115,20 +116,16 @@ document.addEventListener('DOMContentLoaded', function () {
               : '<span class="badge badge-light-secondary">لا</span>';
 
           const statusBtn = isCompleted
-            ? `<button type="button" class="btn btn-sm btn-success toggle-item-status-btn" data-item-id="${item.id}">✓ تمت الطباعة</button>`
-            : `<button type="button" class="btn btn-sm btn-outline-success toggle-item-status-btn" data-item-id="${item.id}">انتهت الطباعة</button>`;
+            ? `<button type="button" class="btn btn-sm btn-success toggle-item-status-btn" data-order-id="${order.id}" data-item-id="${item.id}">✓ تمت الطباعة</button>`
+            : `<button type="button" class="btn btn-sm btn-outline-success toggle-item-status-btn" data-order-id="${order.id}" data-item-id="${item.id}">انتهت الطباعة</button>`;
 
           return `
-            <tr class="${rowClasses}">
-              <td class="text-center">
-                <input type="checkbox" class="form-check-input confirm-item-checkbox" data-item-id="${item.id}" ${item.is_confirmed ? 'checked' : ''} />
-              </td>
+            <tr class="${isCompleted ? 'item-completed' : ''}">
               <td>${idx + 1}</td>
               <td>${imageCell}</td>
               <td><span class="badge badge-light-primary">${escapeHtml(item.print_type)}</span></td>
               <td>${fmt(item.paper_width, 0)} سم</td>
               <td class="fw-bolder">${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
-              <td>${fmt(item.piece_area, 1)} سم²</td>
               <td class="fw-bolder text-primary fs-6">${item.quantity}</td>
               <td>${pressCell}</td>
               <td>${statusBtn}</td>
@@ -138,7 +135,8 @@ document.addEventListener('DOMContentLoaded', function () {
         .join('');
 
       const card = document.createElement('div');
-      card.className = `card machine-order-card mb-2 ${isPrinting ? 'is-printing' : ''}`;
+      card.className = `card machine-order-card mb-2 ${borderClass}`;
+      card.dataset.orderId = order.id;
       card.innerHTML = `
         <div class="card-header border-bottom d-flex flex-wrap justify-content-between align-items-center gap-1">
           <div class="d-flex flex-wrap align-items-center gap-1">
@@ -146,15 +144,9 @@ document.addEventListener('DOMContentLoaded', function () {
             ${statusBadge}
             <span class="text-muted">| العميل: <strong>${escapeHtml(customerName)}</strong></span>
             ${order.model_code ? `<span class="text-muted">| الموديل: <strong>${escapeHtml(order.model_code)}</strong></span>` : ''}
-            <span class="badge badge-light-secondary">${confirmedCount} / ${items.length} مؤكد</span>
             <span class="badge badge-light-info">${completedCount} / ${items.length} مطبوع</span>
           </div>
           <div class="d-flex flex-wrap align-items-center gap-50">
-            ${!allConfirmed ? `
-              <button type="button" class="btn btn-sm btn-outline-primary confirm-all-btn" data-order-id="${order.id}">
-                تأكيد الكل
-              </button>
-            ` : ''}
             ${!isPrinting ? `
               <button type="button" class="btn btn-sm btn-primary start-printing-btn" data-order-id="${order.id}">
                 بدء تشغيل
@@ -166,13 +158,11 @@ document.addEventListener('DOMContentLoaded', function () {
           <table class="table table-hover mb-0">
             <thead>
               <tr>
-                <th class="text-center">تأكيد</th>
                 <th>#</th>
                 <th>الصورة</th>
                 <th>نوع الطباعة</th>
                 <th>عرض الورق</th>
                 <th>المقاس (طول × عرض)</th>
-                <th>المساحة</th>
                 <th>الكمية</th>
                 <th>الكبس</th>
                 <th>حالة الطباعة</th>
@@ -195,17 +185,6 @@ document.addEventListener('DOMContentLoaded', function () {
     } catch (e) {}
   });
 
-  els.ordersContainer.addEventListener('change', async (e) => {
-    const checkbox = e.target.closest('.confirm-item-checkbox');
-    if (!checkbox) return;
-    const itemId = checkbox.dataset.itemId;
-    try {
-      const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-confirm`, 'POST');
-      orders = data.orders || [];
-      renderOrders();
-    } catch (err) {}
-  });
-
   els.ordersContainer.addEventListener('click', async (e) => {
     const thumb = e.target.closest('.print-thumb');
     if (thumb) {
@@ -215,21 +194,37 @@ document.addEventListener('DOMContentLoaded', function () {
 
     const toggleStatusBtn = e.target.closest('.toggle-item-status-btn');
     if (toggleStatusBtn) {
-      const itemId = toggleStatusBtn.dataset.itemId;
+      const itemId = parseInt(toggleStatusBtn.dataset.itemId, 10);
+      const orderId = parseInt(toggleStatusBtn.dataset.orderId, 10);
+
       try {
         const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-status`, 'POST');
-        orders = data.orders || [];
-        renderOrders();
-      } catch (err) {}
-      return;
-    }
+        const serverOrders = data.orders || [];
+        const stillInServer = serverOrders.some((o) => o.id === orderId);
 
-    const confirmAllBtn = e.target.closest('.confirm-all-btn');
-    if (confirmAllBtn) {
-      const orderId = confirmAllBtn.dataset.orderId;
-      try {
-        const data = await apiRequest(`${ROUTES.ordersBase}/${orderId}/confirm-all`, 'POST');
-        orders = data.orders || [];
+        if (!stillInServer) {
+          // All items of this order are now completed: show green border briefly, then hide
+          const localOrder = orders.find((o) => o.id === orderId);
+          if (localOrder && Array.isArray(localOrder.items)) {
+            localOrder.items.forEach((it) => {
+              if (it.id === itemId) it.status = 'completed';
+            });
+          }
+          renderOrders();
+          const cardEl = els.ordersContainer.querySelector(`.machine-order-card[data-order-id="${orderId}"]`);
+          if (cardEl) {
+            setTimeout(() => {
+              cardEl.style.opacity = '0';
+              setTimeout(() => {
+                orders = serverOrders;
+                renderOrders();
+              }, 350);
+            }, 900);
+            return;
+          }
+        }
+
+        orders = serverOrders;
         renderOrders();
       } catch (err) {}
       return;

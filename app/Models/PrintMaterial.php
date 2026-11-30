@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class PrintMaterial extends Model
 {
@@ -12,4 +13,9 @@ class PrintMaterial extends Model
         'meter_price' => 'float',
         'paper_width' => 'float',
     ];
+
+    public function setting(): HasOne
+    {
+        return $this->hasOne(PrintCalculatorSetting::class, 'print_material_id');
+    }
 }

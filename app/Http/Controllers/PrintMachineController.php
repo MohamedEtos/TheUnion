@@ -89,6 +89,9 @@ class PrintMachineController extends Controller
     {
         return PrintInvoice::with(['customer', 'items'])
             ->whereIn('status', ['in_queue', 'printing'])
+            ->whereHas('items', function ($query) {
+                $query->where('status', '!=', 'completed');
+            })
             ->orderByRaw("FIELD(status, 'printing', 'in_queue')")
             ->orderBy('id')
             ->get();

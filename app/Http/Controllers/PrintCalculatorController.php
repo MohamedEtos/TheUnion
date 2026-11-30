@@ -46,6 +46,12 @@ class PrintCalculatorController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'meter_price' => ['required', 'numeric', 'min:0'],
             'paper_width' => ['nullable', 'numeric', 'min:1'],
+            'waste_percent' => ['nullable', 'numeric', 'min:0'],
+            'enable_press' => ['nullable', 'boolean'],
+            'press_condition_type' => ['nullable', 'in:area,maxSide'],
+            'press_threshold' => ['nullable', 'numeric', 'min:0'],
+            'press_price_above' => ['nullable', 'numeric', 'min:0'],
+            'press_price_below' => ['nullable', 'numeric', 'min:0'],
         ]);
 
         $material = PrintMaterial::updateOrCreate(
@@ -56,9 +62,23 @@ class PrintCalculatorController extends Controller
             ]
         );
 
+        $material->setting()->updateOrCreate(
+            ['print_material_id' => $material->id],
+            [
+                'meter_price' => $validated['meter_price'],
+                'paper_width' => $validated['paper_width'] ?? 60,
+                'waste_percent' => $validated['waste_percent'] ?? 10,
+                'enable_press' => $validated['enable_press'] ?? true,
+                'press_condition_type' => $validated['press_condition_type'] ?? 'area',
+                'press_threshold' => $validated['press_threshold'] ?? 250,
+                'press_price_above' => $validated['press_price_above'] ?? 15,
+                'press_price_below' => $validated['press_price_below'] ?? 1,
+            ]
+        );
+
         return response()->json([
-            'material' => $material,
-            'materials' => PrintMaterial::orderBy('id')->get(),
+            'material' => $material->load('setting'),
+            'materials' => PrintMaterial::with('setting')->orderBy('id')->get(),
         ]);
     }
 
@@ -67,13 +87,27 @@ class PrintCalculatorController extends Controller
         $validated = $request->validate([
             'meter_price' => ['sometimes', 'required', 'numeric', 'min:0'],
             'paper_width' => ['sometimes', 'required', 'numeric', 'min:1'],
+            'waste_percent' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'enable_press' => ['sometimes', 'required', 'boolean'],
+            'press_condition_type' => ['sometimes', 'required', 'in:area,maxSide'],
+            'press_threshold' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'press_price_above' => ['sometimes', 'required', 'numeric', 'min:0'],
+            'press_price_below' => ['sometimes', 'required', 'numeric', 'min:0'],
         ]);
 
-        $material->update($validated);
+        $materialFields = array_intersect_key($validated, array_flip(['meter_price', 'paper_width']));
+        if ($materialFields !== []) {
+            $material->update($materialFields);
+        }
+
+        $material->setting()->updateOrCreate(
+            ['print_material_id' => $material->id],
+            $validated
+        );
 
         return response()->json([
-            'material' => $material,
-            'materials' => PrintMaterial::orderBy('id')->get(),
+            'material' => $material->load('setting'),
+            'materials' => PrintMaterial::with('setting')->orderBy('id')->get(),
         ]);
     }
 
@@ -280,13 +314,23 @@ class PrintCalculatorController extends Controller
 
     private function ensureDefaultMaterials(): void
     {
-        if (PrintMaterial::count() > 0) {
+        if (PrintMaterial::count() === 0) {
+            foreach (self::DEFAULT_MATERIALS as $mat) {
+                $material = PrintMaterial::create($mat);
+                $material->setting()->create([
+                    'meter_price' => $mat['meter_price'],
+                    'paper_width' => $mat['paper_width'],
+                ]);
+            }
             return;
         }
 
-        foreach (self::DEFAULT_MATERIALS as $mat) {
-            PrintMaterial::create($mat);
-        }
+        PrintMaterial::doesntHave('setting')->each(function (PrintMaterial $material) {
+            $material->setting()->create([
+                'meter_price' => $material->meter_price ?? 200,
+                'paper_width' => $material->paper_width ?? 60,
+            ]);
+        });
     }
 
     private function nextOperationNumber(): int
@@ -338,7 +382,7 @@ class PrintCalculatorController extends Controller
             ->get();
 
         return [
-            'materials' => PrintMaterial::orderBy('id')->get(),
+            'materials' => PrintMaterial::with('setting')->orderBy('id')->get(),
             'customers' => Customer::orderBy('name')->get(['id', 'name']),
             'draft' => $draft->load(['customer', 'items']),
             'savedInvoices' => $savedInvoices,

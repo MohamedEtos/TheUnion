@@ -123,6 +123,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  function applyMaterialSettings(material) {
+    if (!material) return;
+    const s = material.setting || {};
+    els.meterPrice.value = s.meter_price ?? material.meter_price ?? 200;
+    els.paperWidth.value = s.paper_width ?? material.paper_width ?? 60;
+    els.wastePercent.value = s.waste_percent ?? 10;
+    els.enablePress.checked = s.enable_press !== undefined ? Boolean(s.enable_press) : true;
+    els.pressConditionType.value = s.press_condition_type || 'area';
+    els.pressThreshold.value = s.press_threshold ?? 250;
+    els.pressPrice.value = s.press_price_above ?? 15;
+    els.pressPriceBelow.value = s.press_price_below ?? 1;
+  }
+
   function renderPrintTypeSelect(selectName = null) {
     const materials = state.materials || [];
     const currentVal = selectName || els.printType.value;
@@ -137,8 +150,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const target = materials.find((m) => m.name === currentVal) || materials[0];
     if (target) {
       els.printType.value = target.name;
-      els.meterPrice.value = target.meter_price;
-      els.paperWidth.value = target.paper_width ?? 60;
+      applyMaterialSettings(target);
     }
   }
 
@@ -397,35 +409,54 @@ document.addEventListener('DOMContentLoaded', function () {
 
   els.printType.addEventListener('change', () => {
     const selected = (state.materials || []).find((m) => m.name === els.printType.value);
-    if (selected) {
-      els.meterPrice.value = selected.meter_price;
-      els.paperWidth.value = selected.paper_width ?? 60;
-    }
+    applyMaterialSettings(selected);
     compute();
   });
 
   let materialUpdateTimer = null;
+  function getCurrentMaterialSettingsPayload() {
+    return {
+      meter_price: num(els.meterPrice, 0),
+      paper_width: Math.max(num(els.paperWidth, 60), 1),
+      waste_percent: num(els.wastePercent, 10),
+      enable_press: els.enablePress.checked,
+      press_condition_type: els.pressConditionType.value,
+      press_threshold: num(els.pressThreshold, 0),
+      press_price_above: num(els.pressPrice, 0),
+      press_price_below: num(els.pressPriceBelow, 1),
+    };
+  }
+
   function syncSelectedMaterialToDb() {
     const selected = (state.materials || []).find((m) => m.name === els.printType.value);
     if (!selected) return;
-    const newPrice = num(els.meterPrice, 0);
-    const newPaperWidth = Math.max(num(els.paperWidth, 60), 1);
-    selected.meter_price = newPrice;
-    selected.paper_width = newPaperWidth;
+    const payload = getCurrentMaterialSettingsPayload();
+    selected.meter_price = payload.meter_price;
+    selected.paper_width = payload.paper_width;
+    selected.setting = { ...(selected.setting || {}), ...payload };
+
     clearTimeout(materialUpdateTimer);
     materialUpdateTimer = setTimeout(async () => {
       try {
-        const data = await apiRequest(`${ROUTES.materialsUpdateBase}/${selected.id}`, 'PUT', {
-          meter_price: newPrice,
-          paper_width: newPaperWidth,
-        });
+        const data = await apiRequest(`${ROUTES.materialsUpdateBase}/${selected.id}`, 'PUT', payload);
         state.materials = data.materials;
       } catch (e) {}
     }, 450);
   }
 
-  els.meterPrice.addEventListener('input', syncSelectedMaterialToDb);
-  els.paperWidth.addEventListener('input', syncSelectedMaterialToDb);
+  [
+    els.meterPrice,
+    els.paperWidth,
+    els.wastePercent,
+    els.enablePress,
+    els.pressConditionType,
+    els.pressThreshold,
+    els.pressPrice,
+    els.pressPriceBelow,
+  ].forEach((el) => {
+    el.addEventListener('input', syncSelectedMaterialToDb);
+    el.addEventListener('change', syncSelectedMaterialToDb);
+  });
 
   els.addPrintTypeBtn.addEventListener('click', () => {
     els.newPrintTypeBox.classList.toggle('d-none');
@@ -444,10 +475,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (!name) return;
 
     try {
+      const currentSettings = getCurrentMaterialSettingsPayload();
       const data = await apiRequest(ROUTES.materialsStore, 'POST', {
+        ...currentSettings,
         name,
         meter_price: price,
-        paper_width: Math.max(num(els.paperWidth, 60), 1),
       });
       state.materials = data.materials;
       renderPrintTypeSelect(data.material.name);
