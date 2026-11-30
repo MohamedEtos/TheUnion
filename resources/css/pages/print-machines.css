@@ -1,0 +1,47 @@
+/* Print Machines Page Styles */
+#print-machines-section .machine-order-card {
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+#print-machines-section .machine-order-card.is-printing {
+  border: 1px solid #28c76f;
+}
+
+#print-machines-section .item-confirmed {
+  background-color: rgba(115, 103, 240, 0.06);
+}
+
+#print-machines-section .item-completed {
+  background-color: rgba(40, 199, 111, 0.14) !important;
+}
+
+#print-machines-section .item-completed td {
+  opacity: 0.85;
+}
+
+#print-machines-section .confirm-item-checkbox {
+  width: 1.2rem;
+  height: 1.2rem;
+  cursor: pointer;
+}
+
+#print-machines-section .print-thumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 0.35rem;
+  cursor: pointer;
+  border: 1px solid rgba(115, 103, 240, 0.25);
+  transition: transform 0.15s ease;
+}
+
+#print-machines-section .print-thumb:hover {
+  transform: scale(1.08);
+}
+
+#imagePreviewModal .modal-preview-img {
+  max-height: 75vh;
+  max-width: 100%;
+  object-fit: contain;
+  border-radius: 0.428rem;
+}

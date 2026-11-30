@@ -1,0 +1,15 @@
+/* Print Calculator Page Styles */
+#print-calculator-section .op-summary-row {
+  cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+
+#print-calculator-section .op-chevron {
+  display: inline-block;
+  width: 1rem;
+  text-align: center;
+}
+
+#print-calculator-section .op-details-row td {
+  border-top: 0;
+}

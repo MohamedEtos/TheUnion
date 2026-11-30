@@ -16,6 +16,7 @@ use App\Http\Controllers\MiscellaneousController;
 use App\Http\Controllers\AuthenticationController;
 use App\Http\Controllers\ChartsController;
 use App\Http\Controllers\PrintCalculatorController;
+use App\Http\Controllers\PrintMachineController;
 
 /*
 |--------------------------------------------------------------------------
@@ -39,8 +40,19 @@ Route::prefix('print-calculator')->name('print-calculator.')->group(function () 
     Route::delete('/draft/items/{item}', [PrintCalculatorController::class, 'deleteItem'])->name('draft.items.destroy');
     Route::delete('/draft/items', [PrintCalculatorController::class, 'clearDraftItems'])->name('draft.items.clear');
     Route::post('/draft/finalize', [PrintCalculatorController::class, 'finalizeDraft'])->name('draft.finalize');
+    Route::post('/invoices/{invoice}/send-to-print', [PrintCalculatorController::class, 'sendToPrint'])->name('invoices.send-to-print');
     Route::delete('/invoices/{invoice}', [PrintCalculatorController::class, 'deleteInvoice'])->name('invoices.destroy');
     Route::delete('/invoices', [PrintCalculatorController::class, 'clearSavedInvoices'])->name('invoices.clear');
+});
+
+Route::get('/print-machines', [PrintMachineController::class, 'index'])->name('print-machines');
+Route::prefix('print-machines')->name('print-machines.')->group(function () {
+    Route::get('/orders', [PrintMachineController::class, 'list'])->name('orders');
+    Route::post('/items/{item}/toggle-confirm', [PrintMachineController::class, 'toggleConfirm'])->name('items.toggle-confirm');
+    Route::post('/items/{item}/toggle-status', [PrintMachineController::class, 'toggleItemStatus'])->name('items.toggle-status');
+    Route::post('/orders/{invoice}/confirm-all', [PrintMachineController::class, 'confirmAll'])->name('orders.confirm-all');
+    Route::post('/orders/{invoice}/start', [PrintMachineController::class, 'startPrinting'])->name('orders.start');
+    Route::post('/orders/{invoice}/complete', [PrintMachineController::class, 'completePrinting'])->name('orders.complete');
 });
 
 

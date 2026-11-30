@@ -22,7 +22,11 @@ class PrintInvoiceItem extends Model
         'unit_total',
         'grand_total',
         'is_confirmed',
+        'status',
+        'image_path',
     ];
+
+    protected $appends = ['image_url'];
 
     protected $casts = [
         'meter_price' => 'float',
@@ -42,5 +46,10 @@ class PrintInvoiceItem extends Model
     public function invoice(): BelongsTo
     {
         return $this->belongsTo(PrintInvoice::class, 'print_invoice_id');
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image_path ? asset('storage/' . $this->image_path) : null;
     }
 }

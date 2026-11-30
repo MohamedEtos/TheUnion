@@ -32,6 +32,12 @@
           "slug": "print-calculator"
         },
         {
+          "url": "print-machines",
+          "name": "ماكينات الطباعة",
+          "icon": "cpu",
+          "slug": "print-machines"
+        },
+        {
           "url": "app/email",
           "name": "Email",
           "icon": "mail",

@@ -9,6 +9,7 @@ use App\Models\PrintMaterial;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
@@ -129,11 +130,16 @@ class PrintCalculatorController extends Controller
             'press_cost' => ['required', 'numeric', 'min:0'],
             'unit_total' => ['required', 'numeric', 'min:0'],
             'grand_total' => ['required', 'numeric', 'min:0'],
+            'image' => ['nullable', 'image', 'max:5120'],
         ], [
             'operation_number.unique' => 'رقم العملية مستخدم بالفعل في فاتورة أخرى.',
         ]);
 
-        DB::transaction(function () use ($draft, $validated) {
+        $imagePath = $request->hasFile('image')
+            ? $request->file('image')->store('print-items', 'public')
+            : null;
+
+        DB::transaction(function () use ($draft, $validated, $imagePath) {
             if (array_key_exists('customer_name', $validated)) {
                 $draft->customer_id = $this->resolveCustomerId($validated['customer_name']);
             }
@@ -158,6 +164,7 @@ class PrintCalculatorController extends Controller
                 'press_cost' => $validated['press_cost'],
                 'unit_total' => $validated['unit_total'],
                 'grand_total' => $validated['grand_total'],
+                'image_path' => $imagePath,
             ]);
 
             $this->recalculateInvoiceTotal($draft);
@@ -171,6 +178,9 @@ class PrintCalculatorController extends Controller
         $invoice = $item->invoice;
 
         DB::transaction(function () use ($item, $invoice) {
+            if ($item->image_path) {
+                Storage::disk('public')->delete($item->image_path);
+            }
             $item->delete();
 
             if ($invoice->status === 'saved' && $invoice->items()->count() === 0) {
@@ -247,6 +257,15 @@ class PrintCalculatorController extends Controller
     {
         if ($invoice->status === 'saved') {
             $invoice->delete();
+        }
+
+        return response()->json($this->buildState($this->getOrCreateDraft()));
+    }
+
+    public function sendToPrint(PrintInvoice $invoice): JsonResponse
+    {
+        if ($invoice->status === 'saved') {
+            $invoice->update(['status' => 'in_queue']);
         }
 
         return response()->json($this->buildState($this->getOrCreateDraft()));
