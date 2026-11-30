@@ -16,6 +16,24 @@
         </div>
         <div class="card-body pt-2">
           <form id="printCalcForm" onsubmit="return false;">
+            <!-- Operation / Invoice Header (Customer & Operation Number) -->
+            <div class="row g-1 mb-1">
+              <div class="col-md-4 col-12">
+                <label class="form-label" for="operationNumber">رقم العملية (الفاتورة)</label>
+                <input type="number" step="1" min="1" id="operationNumber" class="form-control" value="1" />
+              </div>
+              <div class="col-md-4 col-12">
+                <label class="form-label" for="customerName">اسم العميل</label>
+                <input type="text" id="customerName" class="form-control" placeholder="اكتب اسم العميل" />
+              </div>
+              <div class="col-md-4 col-12">
+                <label class="form-label" for="modelCode">كود الموديل</label>
+                <input type="text" id="modelCode" class="form-control" placeholder="مثال: MOD-105" />
+              </div>
+            </div>
+
+            <hr class="my-1" />
+
             <!-- Print Material & Paper & Meter Settings -->
             <div class="row g-1 mb-1">
               <div class="col-md-3 col-12">
@@ -229,17 +247,25 @@
   <div class="row">
     <div class="col-12">
       <div class="card">
-        <div class="card-header border-bottom d-flex justify-content-between align-items-center">
+        <div class="card-header border-bottom d-flex flex-wrap justify-content-between align-items-center gap-1">
           <h4 class="card-title mb-0">سجل الحسابات المضافة</h4>
-          <button type="button" id="clearTableBtn" class="btn btn-sm btn-outline-danger d-none">
-            مسح الكل
-          </button>
+          <div class="d-flex flex-wrap gap-50">
+            <button type="button" id="newOperationBtn" class="btn btn-sm btn-success">
+              <i data-feather="file-plus" class="me-25"></i>
+              حفظ وبدء عملية جديدة (+1)
+            </button>
+            <button type="button" id="clearTableBtn" class="btn btn-sm btn-outline-danger d-none">
+              مسح الكل
+            </button>
+          </div>
         </div>
         <div class="table-responsive">
           <table class="table table-hover mb-0">
             <thead>
               <tr>
                 <th>#</th>
+                <th>رقم العملية</th>
+                <th>اسم العميل</th>
                 <th>نوع الطباعة</th>
                 <th>المقاس (طول × عرض)</th>
                 <th>المساحة</th>
@@ -253,17 +279,52 @@
             </thead>
             <tbody id="calcHistoryBody">
               <tr id="emptyHistoryRow">
-                <td colspan="10" class="text-center text-muted py-2">
+                <td colspan="12" class="text-center text-muted py-2">
                   لا توجد عناصر مضافة بعد — اضغط على "إضافة للجدول" لتجميع أكثر من مقاس أو نوع طباعة.
                 </td>
               </tr>
             </tbody>
             <tfoot id="calcHistoryFoot" class="d-none">
               <tr class="table-light fw-bolder">
-                <td colspan="8" class="text-end">إجمالي الجدول الكلي:</td>
+                <td colspan="10" class="text-end">إجمالي الجدول الكلي:</td>
                 <td colspan="2" id="tableTotalSum" class="text-primary fs-5">0.00 ج.م</td>
               </tr>
             </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Saved Operations / Invoices History -->
+  <div class="row">
+    <div class="col-12">
+      <div class="card">
+        <div class="card-header border-bottom d-flex justify-content-between align-items-center">
+          <h4 class="card-title mb-0">سجل الفواتير / العمليات المحفوظة</h4>
+          <button type="button" id="clearOperationsBtn" class="btn btn-sm btn-outline-danger d-none">
+            مسح السجل
+          </button>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>رقم العملية</th>
+                <th>اسم العميل</th>
+                <th>كود الموديل</th>
+                <th>عدد البنود</th>
+                <th>الإجمالي</th>
+                <th>حذف</th>
+              </tr>
+            </thead>
+            <tbody id="savedOperationsBody">
+              <tr id="emptyOperationsRow">
+                <td colspan="6" class="text-center text-muted py-2">
+                  لا توجد عمليات محفوظة بعد.
+                </td>
+              </tr>
+            </tbody>
           </table>
         </div>
       </div>
@@ -278,6 +339,8 @@
     const STORAGE_KEY = 'theunion_print_calc_settings';
     const PRINT_TYPES_KEY = 'theunion_print_material_types';
     const TABLE_KEY = 'theunion_calc_table_items_v2';
+    const OP_META_KEY = 'theunion_operation_meta';
+    const OP_LIST_KEY = 'theunion_saved_operations';
 
     const DEFAULT_PRINT_TYPES = [
       { name: 'DTF', price: 200 },
@@ -289,6 +352,9 @@
     ];
 
     const els = {
+      operationNumber: document.getElementById('operationNumber'),
+      customerName: document.getElementById('customerName'),
+      modelCode: document.getElementById('modelCode'),
       printType: document.getElementById('printType'),
       addPrintTypeBtn: document.getElementById('addPrintTypeBtn'),
       newPrintTypeBox: document.getElementById('newPrintTypeBox'),
@@ -331,14 +397,19 @@
       addToListBtn: document.getElementById('addToListBtn'),
       resetCalcBtn: document.getElementById('resetCalcBtn'),
       clearTableBtn: document.getElementById('clearTableBtn'),
+      newOperationBtn: document.getElementById('newOperationBtn'),
       calcHistoryBody: document.getElementById('calcHistoryBody'),
       calcHistoryFoot: document.getElementById('calcHistoryFoot'),
       emptyHistoryRow: document.getElementById('emptyHistoryRow'),
       tableTotalSum: document.getElementById('tableTotalSum'),
+      savedOperationsBody: document.getElementById('savedOperationsBody'),
+      emptyOperationsRow: document.getElementById('emptyOperationsRow'),
+      clearOperationsBtn: document.getElementById('clearOperationsBtn'),
     };
 
     let printTypes = [];
     let savedItems = [];
+    let savedOperations = [];
 
     function loadSettings() {
       try {
@@ -380,8 +451,20 @@
 
         const rawTable = localStorage.getItem(TABLE_KEY);
         savedItems = rawTable ? JSON.parse(rawTable) : [];
+
+        const rawMeta = localStorage.getItem(OP_META_KEY);
+        if (rawMeta) {
+          const meta = JSON.parse(rawMeta);
+          if (meta.operationNumber !== undefined) els.operationNumber.value = meta.operationNumber;
+          if (meta.customerName !== undefined) els.customerName.value = meta.customerName;
+          if (meta.modelCode !== undefined) els.modelCode.value = meta.modelCode;
+        }
+
+        const rawOps = localStorage.getItem(OP_LIST_KEY);
+        savedOperations = rawOps ? JSON.parse(rawOps) : [];
       } catch (e) {
         savedItems = [];
+        savedOperations = [];
       }
     }
 
@@ -429,6 +512,25 @@
     function saveTableItems() {
       try {
         localStorage.setItem(TABLE_KEY, JSON.stringify(savedItems));
+      } catch (e) {}
+    }
+
+    function saveOperationMeta() {
+      try {
+        localStorage.setItem(
+          OP_META_KEY,
+          JSON.stringify({
+            operationNumber: els.operationNumber.value,
+            customerName: els.customerName.value,
+            modelCode: els.modelCode.value,
+          })
+        );
+      } catch (e) {}
+    }
+
+    function saveOperationsList() {
+      try {
+        localStorage.setItem(OP_LIST_KEY, JSON.stringify(savedOperations));
       } catch (e) {}
     }
 
@@ -551,12 +653,16 @@
 
       els.calcHistoryBody.innerHTML = '';
       let sum = 0;
+      const opNumDisplay = (els.operationNumber.value || '1').trim();
+      const customerDisplay = (els.customerName.value || '').trim() || '-';
 
       savedItems.forEach((item, index) => {
         sum += item.grandTotal;
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${index + 1}</td>
+          <td class="fw-bolder">#${escapeHtml(opNumDisplay)}</td>
+          <td>${escapeHtml(customerDisplay)}</td>
           <td><span class="badge badge-light-primary">${escapeHtml(item.printType || 'DTF')}</span></td>
           <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
           <td>${fmt(item.pieceArea, 1)} سم²</td>
@@ -577,6 +683,110 @@
       els.tableTotalSum.textContent = fmt(sum) + ' ج.م';
       els.calcHistoryFoot.classList.remove('d-none');
       els.clearTableBtn.classList.remove('d-none');
+    }
+
+    function renderSavedOperations() {
+      if (savedOperations.length === 0) {
+        els.savedOperationsBody.innerHTML = '';
+        els.savedOperationsBody.appendChild(els.emptyOperationsRow);
+        els.clearOperationsBtn.classList.add('d-none');
+        return;
+      }
+
+      els.savedOperationsBody.innerHTML = '';
+      savedOperations.forEach((op, index) => {
+        const tr = document.createElement('tr');
+        tr.className = 'op-summary-row';
+        tr.dataset.index = index;
+        tr.style.cursor = 'pointer';
+        tr.innerHTML = `
+          <td class="fw-bolder">
+            <span class="op-chevron me-50 text-muted">▸</span>
+            #${escapeHtml(op.operationNumber)}
+          </td>
+          <td>${escapeHtml(op.customerName || '-')}</td>
+          <td>${escapeHtml(op.modelCode || '-')}</td>
+          <td>${op.itemsCount}</td>
+          <td class="fw-bolder text-primary">${fmt(op.total)} ج.م</td>
+          <td>
+            <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-btn" data-index="${index}">
+              ×
+            </button>
+          </td>
+        `;
+        els.savedOperationsBody.appendChild(tr);
+
+        const detailTr = document.createElement('tr');
+        detailTr.className = 'op-details-row d-none';
+        detailTr.dataset.index = index;
+
+        const items = Array.isArray(op.items) ? op.items : [];
+        let detailsHtml = '';
+        if (items.length === 0) {
+          detailsHtml = `
+            <div class="p-1">
+              <div class="text-muted small text-center">
+                هذه الفاتورة محفوظة بدون بنود تفصيلية — أي فاتورة جديدة تحفظها ستظهر بنودها في جدول مثل "سجل الحسابات المضافة".
+              </div>
+            </div>
+          `;
+        } else {
+          const rowsHtml = items
+            .map(
+              (item, i) => `
+              <tr>
+                <td>${i + 1}</td>
+                <td><span class="badge badge-light-primary">${escapeHtml(item.printType || 'DTF')}</span></td>
+                <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
+                <td>${fmt(item.pieceArea, 1)} سم²</td>
+                <td>${item.qty}</td>
+                <td>${fmt(item.printWithWaste)} ج.م</td>
+                <td>${fmt(item.appliedPressCost)} ج.م</td>
+                <td class="fw-bolder">${fmt(item.unitTotal)} ج.م</td>
+                <td class="fw-bolder text-primary">${fmt(item.grandTotal)} ج.م</td>
+                <td>
+                  <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-item-btn" data-op-index="${index}" data-item-index="${i}">
+                    ×
+                  </button>
+                </td>
+              </tr>
+            `
+            )
+            .join('');
+
+          detailsHtml = `
+            <div class="table-responsive">
+              <table class="table table-hover mb-0">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>نوع الطباعة</th>
+                    <th>المقاس (طول × عرض)</th>
+                    <th>المساحة</th>
+                    <th>الكمية</th>
+                    <th>طباعة + هدر</th>
+                    <th>الكبس</th>
+                    <th>سعر القطعة</th>
+                    <th>الإجمالي</th>
+                    <th>حذف</th>
+                  </tr>
+                </thead>
+                <tbody>${rowsHtml}</tbody>
+                <tfoot>
+                  <tr class="table-light fw-bolder">
+                    <td colspan="8" class="text-end">إجمالي الجدول الكلي:</td>
+                    <td colspan="2" class="text-primary fs-5">${fmt(op.total)} ج.م</td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          `;
+        }
+
+        detailTr.innerHTML = `<td colspan="6" class="p-0">${detailsHtml}</td>`;
+        els.savedOperationsBody.appendChild(detailTr);
+      });
+      els.clearOperationsBtn.classList.remove('d-none');
     }
 
     // When print material changes, load its saved meter price
@@ -677,9 +887,98 @@
       renderTable();
     });
 
+    // Operation meta inputs
+    [els.operationNumber, els.customerName, els.modelCode].forEach((el) => {
+      el.addEventListener('input', () => {
+        saveOperationMeta();
+        renderTable();
+      });
+    });
+
+    // Save current operation and start next (+1 operation number)
+    els.newOperationBtn.addEventListener('click', () => {
+      const currentNum = Math.max(parseInt(els.operationNumber.value, 10) || 1, 1);
+      if (savedItems.length > 0) {
+        const total = savedItems.reduce((acc, item) => acc + item.grandTotal, 0);
+        savedOperations.unshift({
+          operationNumber: currentNum,
+          customerName: els.customerName.value.trim(),
+          modelCode: els.modelCode.value.trim(),
+          itemsCount: savedItems.length,
+          total,
+          items: savedItems.slice(),
+        });
+        saveOperationsList();
+        renderSavedOperations();
+      }
+
+      els.operationNumber.value = currentNum + 1;
+      els.customerName.value = '';
+      els.modelCode.value = '';
+      savedItems = [];
+      saveOperationMeta();
+      saveTableItems();
+      renderTable();
+    });
+
+    // Clear saved operations
+    els.clearOperationsBtn.addEventListener('click', () => {
+      savedOperations = [];
+      saveOperationsList();
+      renderSavedOperations();
+    });
+
+    // Toggle accordion details or delete saved operation / item
+    els.savedOperationsBody.addEventListener('click', (e) => {
+      const itemDeleteBtn = e.target.closest('.remove-op-item-btn');
+      if (itemDeleteBtn) {
+        const opIdx = parseInt(itemDeleteBtn.dataset.opIndex, 10);
+        const itemIdx = parseInt(itemDeleteBtn.dataset.itemIndex, 10);
+        const op = savedOperations[opIdx];
+        if (op && Array.isArray(op.items)) {
+          op.items.splice(itemIdx, 1);
+          op.itemsCount = op.items.length;
+          op.total = op.items.reduce((acc, it) => acc + it.grandTotal, 0);
+          if (op.items.length === 0) {
+            savedOperations.splice(opIdx, 1);
+          }
+          saveOperationsList();
+          renderSavedOperations();
+          const detailRow = els.savedOperationsBody.querySelector(`.op-details-row[data-index="${opIdx}"]`);
+          const summaryRow = els.savedOperationsBody.querySelector(`.op-summary-row[data-index="${opIdx}"]`);
+          if (detailRow && summaryRow) {
+            detailRow.classList.remove('d-none');
+            const chevron = summaryRow.querySelector('.op-chevron');
+            if (chevron) chevron.textContent = '▾';
+          }
+        }
+        return;
+      }
+
+      const btn = e.target.closest('.remove-op-btn');
+      if (btn) {
+        const idx = parseInt(btn.dataset.index, 10);
+        savedOperations.splice(idx, 1);
+        saveOperationsList();
+        renderSavedOperations();
+        return;
+      }
+
+      const summaryRow = e.target.closest('.op-summary-row');
+      if (!summaryRow) return;
+      const idx = summaryRow.dataset.index;
+      const detailRow = els.savedOperationsBody.querySelector(`.op-details-row[data-index="${idx}"]`);
+      const chevron = summaryRow.querySelector('.op-chevron');
+      if (detailRow) {
+        const isHidden = detailRow.classList.toggle('d-none');
+        if (chevron) chevron.textContent = isHidden ? '▸' : '▾';
+      }
+    });
+
     loadSettings();
     compute();
     renderTable();
+    renderSavedOperations();
   });
 </script>
 @endsection

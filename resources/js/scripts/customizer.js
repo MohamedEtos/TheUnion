@@ -23,7 +23,25 @@
     contentWrapper = $('.content-wrapper'),
     contentAreaWrapper = $('.content-area-wrapper'),
     customizer = $('.customizer'),
-    flag = 0;
+    flag = 0,
+    SETTINGS_KEY = 'theunion_site_customizer_settings';
+
+  function loadSiteSettings() {
+    try {
+      var raw = localStorage.getItem(SETTINGS_KEY);
+      return raw ? JSON.parse(raw) : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function saveSiteSetting(key, value) {
+    try {
+      var settings = loadSiteSettings();
+      settings[key] = value;
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch (e) {}
+  }
 
   // Customizer toggle & close button click events  [Remove customizer code from production]
   $('.customizer-toggle').on('click', function (e) {
@@ -58,6 +76,7 @@
       navbar.removeClass('navbar-dark').addClass('navbar-light');
     }
 
+    saveSiteSetting('skin', currentLayout);
     // $('.horizontal-menu .header-navbar.navbar-fixed').css({
     //   background: 'inherit',
     //   'box-shadow': 'inherit'
@@ -101,6 +120,7 @@
     if (html.hasClass('dark-layout')) {
       navbar.addClass('navbar-dark');
     }
+    saveSiteSetting('navbarColor', navbarColor || '');
   });
 
   /***** Navbar Type *****/
@@ -122,6 +142,7 @@
     navbar.addClass('d-none');
     navBarShadow.addClass('d-none');
     body.removeClass('navbar-static navbar-floating navbar-sticky').addClass('navbar-hidden');
+    saveSiteSetting('navbarType', 'hidden');
   });
   // changes to Static navbar
   $('#nav-type-static').on('click', function () {
@@ -137,6 +158,7 @@
       }
       body.removeClass('navbar-hidden navbar-floating navbar-sticky').addClass('navbar-static');
     }
+    saveSiteSetting('navbarType', 'static');
   });
   // change to floating navbar
   $('#nav-type-floating').on('click', function () {
@@ -163,6 +185,7 @@
       }
       body.removeClass('navbar-static navbar-hidden navbar-sticky').addClass('navbar-floating');
     }
+    saveSiteSetting('navbarType', 'floating');
   });
   // changes to Static navbar
   $('#nav-type-sticky').on('click', function () {
@@ -181,6 +204,7 @@
 
       body.removeClass('navbar-static navbar-floating navbar-hidden').addClass('navbar-sticky');
     }
+    saveSiteSetting('navbarType', 'sticky');
   });
 
   /***** Layout Width Options *****/
@@ -196,6 +220,7 @@
     contentWrapper.removeClass('container-xxl p-0');
     contentAreaWrapper.removeClass('container-xxl p-0');
     navbar.removeClass('container-xxl p-0');
+    saveSiteSetting('layoutWidth', 'full');
   });
   // Boxed Layout
   $('#layout-width-boxed').on('click', function () {
@@ -204,6 +229,7 @@
     if (navbar.hasClass('floating-nav')) {
       $('.floating-nav').addClass('container-xxl p-0');
     }
+    saveSiteSetting('layoutWidth', 'boxed');
   });
 
   /***** Footer Type *****/
@@ -211,18 +237,69 @@
   $('#footer-type-hidden').on('click', function () {
     footer.addClass('d-none');
     body.removeClass('footer-static footer-fixed').addClass('footer-hidden');
+    saveSiteSetting('footerType', 'hidden');
   });
   // changes to Static footer
   $('#footer-type-static').on('click', function () {
     body.removeClass('footer-fixed');
     footer.removeClass('d-none').addClass('footer-static');
     body.removeClass('footer-hidden footer-fixed').addClass('footer-static');
+    saveSiteSetting('footerType', 'static');
   });
   // changes to Sticky footer
   $('#footer-type-sticky').on('click', function () {
     body.removeClass('footer-static footer-hidden').addClass('footer-fixed');
     footer.removeClass('d-none footer-static');
+    saveSiteSetting('footerType', 'sticky');
   });
+
+  // Sync navbar moon/sun dark-mode toggle with saved skin
+  $('.nav-link-style').on('click', function () {
+    setTimeout(function () {
+      var activeSkin = html.hasClass('dark-layout') ? 'dark-layout' : '';
+      saveSiteSetting('skin', activeSkin);
+      $(".layout-name[data-layout='" + activeSkin + "']").prop('checked', true);
+    }, 0);
+  });
+
+  // Apply saved site settings on page load
+  (function applySavedSettings() {
+    var saved = loadSiteSettings();
+
+    if (saved.skin !== undefined) {
+      var $skinRadio = $(".layout-name[data-layout='" + saved.skin + "']");
+      if ($skinRadio.length) {
+        $skinRadio.prop('checked', true).trigger('click');
+      }
+    }
+
+    if (saved.layoutWidth === 'full') {
+      $('#layout-width-full').prop('checked', true).trigger('click');
+    } else if (saved.layoutWidth === 'boxed') {
+      $('#layout-width-boxed').prop('checked', true).trigger('click');
+    }
+
+    if (saved.navbarColor !== undefined) {
+      var $colorBox = $("#customizer-navbar-colors .color-box[data-navbar-color='" + saved.navbarColor + "']");
+      if ($colorBox.length) {
+        $colorBox.trigger('click');
+      }
+    }
+
+    if (saved.navbarType) {
+      var $navRadio = $('#nav-type-' + saved.navbarType);
+      if ($navRadio.length) {
+        $navRadio.prop('checked', true).trigger('click');
+      }
+    }
+
+    if (saved.footerType) {
+      var $footerRadio = $('#footer-type-' + saved.footerType);
+      if ($footerRadio.length) {
+        $footerRadio.prop('checked', true).trigger('click');
+      }
+    }
+  })();
 
   // Unison.on('change', function (bp) {
   //   if (menuType === 'horizontal-menu' && flag > 0) {

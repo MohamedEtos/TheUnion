@@ -1,0 +1,21 @@
+:root {
+  --bs-font-sans-serif: 'Alexandria', 'Montserrat', sans-serif;
+  --bs-body-font-family: 'Alexandria', 'Montserrat', sans-serif;
+}
+
+body,
+h1, h2, h3, h4, h5, h6,
+.h1, .h2, .h3, .h4, .h5, .h6,
+.navigation,
+.header-navbar,
+.btn,
+.form-control,
+.form-select,
+.table,
+.card,
+.badge,
+.alert,
+.modal-content,
+.dropdown-menu {
+  font-family: 'Alexandria', 'Montserrat', sans-serif !important;
+}

@@ -8,6 +8,12 @@
 @yield('vendor-style')
 <!-- END: Vendor CSS-->
 
+<!-- BEGIN: Google Font Alexandria -->
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Alexandria:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+<!-- END: Google Font Alexandria -->
+
 <!-- BEGIN: Theme CSS-->
  
 @vite('resources/css/CustomStyle.css')
