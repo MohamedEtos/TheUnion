@@ -31,6 +31,17 @@ use App\Http\Controllers\PrintCalculatorController;
 // Main Page Route
 Route::get('/', [DashboardController::class, 'dashboardEcommerce'])->name('dashboard-ecommerce');
 Route::get('/print-calculator', [PrintCalculatorController::class, 'index'])->name('print-calculator');
+Route::prefix('print-calculator')->name('print-calculator.')->group(function () {
+    Route::post('/materials', [PrintCalculatorController::class, 'storeMaterial'])->name('materials.store');
+    Route::put('/materials/{material}', [PrintCalculatorController::class, 'updateMaterial'])->name('materials.update');
+    Route::post('/draft/meta', [PrintCalculatorController::class, 'updateDraftMeta'])->name('draft.meta');
+    Route::post('/draft/items', [PrintCalculatorController::class, 'addDraftItem'])->name('draft.items.store');
+    Route::delete('/draft/items/{item}', [PrintCalculatorController::class, 'deleteItem'])->name('draft.items.destroy');
+    Route::delete('/draft/items', [PrintCalculatorController::class, 'clearDraftItems'])->name('draft.items.clear');
+    Route::post('/draft/finalize', [PrintCalculatorController::class, 'finalizeDraft'])->name('draft.finalize');
+    Route::delete('/invoices/{invoice}', [PrintCalculatorController::class, 'deleteInvoice'])->name('invoices.destroy');
+    Route::delete('/invoices', [PrintCalculatorController::class, 'clearSavedInvoices'])->name('invoices.clear');
+});
 
 
 /* Route Dashboards */

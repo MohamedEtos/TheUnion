@@ -20,16 +20,21 @@
             <div class="row g-1 mb-1">
               <div class="col-md-4 col-12">
                 <label class="form-label" for="operationNumber">رقم العملية (الفاتورة)</label>
-                <input type="number" step="1" min="1" id="operationNumber" class="form-control" value="1" />
+                <input type="number" step="1" min="1" id="operationNumber" class="form-control" value="{{ $initialState['draft']->operation_number }}" />
               </div>
               <div class="col-md-4 col-12">
                 <label class="form-label" for="customerName">اسم العميل</label>
-                <input type="text" id="customerName" class="form-control" placeholder="اكتب اسم العميل" />
+                <input type="text" id="customerName" list="customersDatalist" class="form-control" placeholder="اكتب أو اختر اسم العميل" value="{{ $initialState['draft']->customer->name ?? '' }}" />
+                <datalist id="customersDatalist"></datalist>
               </div>
               <div class="col-md-4 col-12">
                 <label class="form-label" for="modelCode">كود الموديل</label>
-                <input type="text" id="modelCode" class="form-control" placeholder="مثال: MOD-105" />
+                <input type="text" id="modelCode" class="form-control" placeholder="مثال: MOD-105" value="{{ $initialState['draft']->model_code ?? '' }}" />
               </div>
+            </div>
+
+            <div id="ajaxErrorAlert" class="alert alert-danger d-none py-75 px-1 mb-1" role="alert">
+              <div class="alert-body" id="ajaxErrorText"></div>
             </div>
 
             <hr class="my-1" />
@@ -70,7 +75,7 @@
             </div>
 
             <!-- Inline Add New Printing Material Box (hidden by default) -->
-            <div id="newPrintTypeBox" class="border rounded p-1 mb-1 bg-light d-none">
+            <div id="newPrintTypeBox" class="border rounded p-1 mb-1 d-none">
               <div class="row g-1 align-items-end">
                 <div class="col-md-5 col-12">
                   <label class="form-label" for="newPrintTypeName">اسم خامة الطباعة الجديدة</label>
@@ -243,7 +248,7 @@
     </div>
   </div>
 
-  <!-- Saved Items Table -->
+  <!-- Saved Items Table (Active Draft Invoice) -->
   <div class="row">
     <div class="col-12">
       <div class="card">
@@ -336,25 +341,30 @@
 @section('page-script')
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    const STORAGE_KEY = 'theunion_print_calc_settings';
-    const PRINT_TYPES_KEY = 'theunion_print_material_types';
-    const TABLE_KEY = 'theunion_calc_table_items_v2';
-    const OP_META_KEY = 'theunion_operation_meta';
-    const OP_LIST_KEY = 'theunion_saved_operations';
+    const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
+    const ROUTES = {
+      materialsStore: "{{ route('print-calculator.materials.store') }}",
+      materialsUpdateBase: "{{ url('/print-calculator/materials') }}",
+      draftMeta: "{{ route('print-calculator.draft.meta') }}",
+      draftItemsStore: "{{ route('print-calculator.draft.items.store') }}",
+      draftItemsClear: "{{ route('print-calculator.draft.items.clear') }}",
+      draftItemsDeleteBase: "{{ url('/print-calculator/draft/items') }}",
+      draftFinalize: "{{ route('print-calculator.draft.finalize') }}",
+      invoicesDeleteBase: "{{ url('/print-calculator/invoices') }}",
+      invoicesClear: "{{ route('print-calculator.invoices.clear') }}",
+    };
 
-    const DEFAULT_PRINT_TYPES = [
-      { name: 'DTF', price: 200 },
-      { name: 'فينيل', price: 250 },
-      { name: 'فوم', price: 300 },
-      { name: 'ربر', price: 280 },
-      { name: 'سبليميشن', price: 150 },
-      { name: 'UV', price: 350 },
-    ];
+    let state = @json($initialState);
+    let openInvoiceIds = new Set();
 
     const els = {
       operationNumber: document.getElementById('operationNumber'),
       customerName: document.getElementById('customerName'),
+      customersDatalist: document.getElementById('customersDatalist'),
       modelCode: document.getElementById('modelCode'),
+      ajaxErrorAlert: document.getElementById('ajaxErrorAlert'),
+      ajaxErrorText: document.getElementById('ajaxErrorText'),
+
       printType: document.getElementById('printType'),
       addPrintTypeBtn: document.getElementById('addPrintTypeBtn'),
       newPrintTypeBox: document.getElementById('newPrintTypeBox'),
@@ -407,131 +417,77 @@
       clearOperationsBtn: document.getElementById('clearOperationsBtn'),
     };
 
-    let printTypes = [];
-    let savedItems = [];
-    let savedOperations = [];
-
-    function loadSettings() {
-      try {
-        const rawTypes = localStorage.getItem(PRINT_TYPES_KEY);
-        printTypes = rawTypes ? JSON.parse(rawTypes) : DEFAULT_PRINT_TYPES.slice();
-        if (!Array.isArray(printTypes) || printTypes.length === 0) {
-          printTypes = DEFAULT_PRINT_TYPES.slice();
-        }
-      } catch (e) {
-        printTypes = DEFAULT_PRINT_TYPES.slice();
+    function showError(msg) {
+      if (!msg) {
+        els.ajaxErrorAlert.classList.add('d-none');
+        els.ajaxErrorText.textContent = '';
+        return;
       }
+      els.ajaxErrorText.textContent = msg;
+      els.ajaxErrorAlert.classList.remove('d-none');
+    }
 
-      renderPrintTypeSelect();
-
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) {
-          const data = JSON.parse(raw);
-          if (data.selectedPrintType && printTypes.some((t) => t.name === data.selectedPrintType)) {
-            els.printType.value = data.selectedPrintType;
-          }
-          const activeType = printTypes.find((t) => t.name === els.printType.value);
-          if (activeType) {
-            els.meterPrice.value = activeType.price;
-          } else if (data.meterPrice !== undefined) {
-            els.meterPrice.value = data.meterPrice;
-          }
-
-          if (data.paperWidth !== undefined) els.paperWidth.value = data.paperWidth;
-          if (data.wastePercent !== undefined) els.wastePercent.value = data.wastePercent;
-          if (data.enablePress !== undefined) els.enablePress.checked = Boolean(data.enablePress);
-          if (data.pressConditionType) els.pressConditionType.value = data.pressConditionType;
-          if (data.pressThreshold !== undefined) els.pressThreshold.value = data.pressThreshold;
-          if (data.pressPrice !== undefined) els.pressPrice.value = data.pressPrice;
-          if (data.pressPriceBelow !== undefined) els.pressPriceBelow.value = data.pressPriceBelow;
-        } else if (printTypes[0]) {
-          els.meterPrice.value = printTypes[0].price;
-        }
-
-        const rawTable = localStorage.getItem(TABLE_KEY);
-        savedItems = rawTable ? JSON.parse(rawTable) : [];
-
-        const rawMeta = localStorage.getItem(OP_META_KEY);
-        if (rawMeta) {
-          const meta = JSON.parse(rawMeta);
-          if (meta.operationNumber !== undefined) els.operationNumber.value = meta.operationNumber;
-          if (meta.customerName !== undefined) els.customerName.value = meta.customerName;
-          if (meta.modelCode !== undefined) els.modelCode.value = meta.modelCode;
-        }
-
-        const rawOps = localStorage.getItem(OP_LIST_KEY);
-        savedOperations = rawOps ? JSON.parse(rawOps) : [];
-      } catch (e) {
-        savedItems = [];
-        savedOperations = [];
+    async function apiRequest(url, method = 'GET', body = null) {
+      showError(null);
+      const options = {
+        method,
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'X-CSRF-TOKEN': CSRF_TOKEN,
+        },
+      };
+      if (body !== null) {
+        options.body = JSON.stringify(body);
       }
+      const res = await fetch(url, options);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const firstError = data?.errors ? Object.values(data.errors)[0]?.[0] : data?.message;
+        showError(firstError || 'حدث خطأ أثناء الاتصال بالخادم.');
+        throw new Error(firstError || 'Request failed');
+      }
+      return data;
+    }
+
+    function applyState(newState, syncMetaInputs = true) {
+      state = newState;
+      renderCustomersDatalist();
+      if (syncMetaInputs && state.draft) {
+        els.operationNumber.value = state.draft.operation_number;
+        els.customerName.value = state.draft.customer ? state.draft.customer.name : '';
+        els.modelCode.value = state.draft.model_code || '';
+      }
+      renderTable();
+      renderSavedOperations();
+    }
+
+    function renderCustomersDatalist() {
+      els.customersDatalist.innerHTML = '';
+      (state.customers || []).forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.name;
+        els.customersDatalist.appendChild(opt);
+      });
     }
 
     function renderPrintTypeSelect(selectName = null) {
+      const materials = state.materials || [];
       const currentVal = selectName || els.printType.value;
       els.printType.innerHTML = '';
-      printTypes.forEach((type) => {
+      materials.forEach((mat) => {
         const opt = document.createElement('option');
-        opt.value = type.name;
-        opt.textContent = type.name;
+        opt.value = mat.name;
+        opt.textContent = mat.name;
         els.printType.appendChild(opt);
       });
-      if (currentVal && printTypes.some((t) => t.name === currentVal)) {
-        els.printType.value = currentVal;
-      } else if (printTypes[0]) {
-        els.printType.value = printTypes[0].name;
+
+      const target = materials.find((m) => m.name === currentVal) || materials[0];
+      if (target) {
+        els.printType.value = target.name;
+        els.meterPrice.value = target.meter_price;
+        els.paperWidth.value = target.paper_width ?? 60;
       }
-    }
-
-    function savePrintTypes() {
-      try {
-        localStorage.setItem(PRINT_TYPES_KEY, JSON.stringify(printTypes));
-      } catch (e) {}
-    }
-
-    function saveSettings() {
-      try {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            selectedPrintType: els.printType.value,
-            meterPrice: els.meterPrice.value,
-            paperWidth: els.paperWidth.value,
-            wastePercent: els.wastePercent.value,
-            enablePress: els.enablePress.checked,
-            pressConditionType: els.pressConditionType.value,
-            pressThreshold: els.pressThreshold.value,
-            pressPrice: els.pressPrice.value,
-            pressPriceBelow: els.pressPriceBelow.value,
-          })
-        );
-      } catch (e) {}
-    }
-
-    function saveTableItems() {
-      try {
-        localStorage.setItem(TABLE_KEY, JSON.stringify(savedItems));
-      } catch (e) {}
-    }
-
-    function saveOperationMeta() {
-      try {
-        localStorage.setItem(
-          OP_META_KEY,
-          JSON.stringify({
-            operationNumber: els.operationNumber.value,
-            customerName: els.customerName.value,
-            modelCode: els.modelCode.value,
-          })
-        );
-      } catch (e) {}
-    }
-
-    function saveOperationsList() {
-      try {
-        localStorage.setItem(OP_LIST_KEY, JSON.stringify(savedOperations));
-      } catch (e) {}
     }
 
     function num(el, fallback = 0) {
@@ -630,20 +586,26 @@
       }
 
       return {
-        printType,
+        print_type: printType,
+        meter_price: meterPrice,
+        paper_width: paperWidth,
+        waste_percent: wastePercent,
         length,
         width,
-        pieceArea,
-        qty,
-        printWithWaste,
-        appliedPressCost,
-        unitTotal,
-        grandTotal,
+        piece_area: pieceArea,
+        quantity: qty,
+        print_with_waste: printWithWaste,
+        press_cost: appliedPressCost,
+        unit_total: unitTotal,
+        grand_total: grandTotal,
       };
     }
 
     function renderTable() {
-      if (savedItems.length === 0) {
+      const draft = state.draft || { items: [], total: 0 };
+      const items = draft.items || [];
+
+      if (items.length === 0) {
         els.calcHistoryBody.innerHTML = '';
         els.calcHistoryBody.appendChild(els.emptyHistoryRow);
         els.calcHistoryFoot.classList.add('d-none');
@@ -652,27 +614,25 @@
       }
 
       els.calcHistoryBody.innerHTML = '';
-      let sum = 0;
-      const opNumDisplay = (els.operationNumber.value || '1').trim();
+      const opNumDisplay = els.operationNumber.value || draft.operation_number;
       const customerDisplay = (els.customerName.value || '').trim() || '-';
 
-      savedItems.forEach((item, index) => {
-        sum += item.grandTotal;
+      items.forEach((item, index) => {
         const tr = document.createElement('tr');
         tr.innerHTML = `
           <td>${index + 1}</td>
           <td class="fw-bolder">#${escapeHtml(opNumDisplay)}</td>
           <td>${escapeHtml(customerDisplay)}</td>
-          <td><span class="badge badge-light-primary">${escapeHtml(item.printType || 'DTF')}</span></td>
+          <td><span class="badge badge-light-primary">${escapeHtml(item.print_type)}</span></td>
           <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
-          <td>${fmt(item.pieceArea, 1)} سم²</td>
-          <td>${item.qty}</td>
-          <td>${fmt(item.printWithWaste)} ج.م</td>
-          <td>${fmt(item.appliedPressCost)} ج.م</td>
-          <td class="fw-bolder">${fmt(item.unitTotal)} ج.م</td>
-          <td class="fw-bolder text-primary">${fmt(item.grandTotal)} ج.م</td>
+          <td>${fmt(item.piece_area, 1)} سم²</td>
+          <td>${item.quantity}</td>
+          <td>${fmt(item.print_with_waste)} ج.م</td>
+          <td>${fmt(item.press_cost)} ج.م</td>
+          <td class="fw-bolder">${fmt(item.unit_total)} ج.م</td>
+          <td class="fw-bolder text-primary">${fmt(item.grand_total)} ج.م</td>
           <td>
-            <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-row-btn" data-index="${index}">
+            <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-row-btn" data-item-id="${item.id}">
               ×
             </button>
           </td>
@@ -680,13 +640,14 @@
         els.calcHistoryBody.appendChild(tr);
       });
 
-      els.tableTotalSum.textContent = fmt(sum) + ' ج.م';
+      els.tableTotalSum.textContent = fmt(draft.total) + ' ج.م';
       els.calcHistoryFoot.classList.remove('d-none');
       els.clearTableBtn.classList.remove('d-none');
     }
 
     function renderSavedOperations() {
-      if (savedOperations.length === 0) {
+      const invoices = state.savedInvoices || [];
+      if (invoices.length === 0) {
         els.savedOperationsBody.innerHTML = '';
         els.savedOperationsBody.appendChild(els.emptyOperationsRow);
         els.clearOperationsBtn.classList.add('d-none');
@@ -694,22 +655,26 @@
       }
 
       els.savedOperationsBody.innerHTML = '';
-      savedOperations.forEach((op, index) => {
+      invoices.forEach((inv) => {
+        const isOpen = openInvoiceIds.has(inv.id);
+        const items = Array.isArray(inv.items) ? inv.items : [];
+        const customerName = inv.customer ? inv.customer.name : '-';
+
         const tr = document.createElement('tr');
         tr.className = 'op-summary-row';
-        tr.dataset.index = index;
+        tr.dataset.invoiceId = inv.id;
         tr.style.cursor = 'pointer';
         tr.innerHTML = `
           <td class="fw-bolder">
-            <span class="op-chevron me-50 text-muted">▸</span>
-            #${escapeHtml(op.operationNumber)}
+            <span class="op-chevron me-50 text-muted">${isOpen ? '▾' : '▸'}</span>
+            #${escapeHtml(inv.operation_number)}
           </td>
-          <td>${escapeHtml(op.customerName || '-')}</td>
-          <td>${escapeHtml(op.modelCode || '-')}</td>
-          <td>${op.itemsCount}</td>
-          <td class="fw-bolder text-primary">${fmt(op.total)} ج.م</td>
+          <td>${escapeHtml(customerName)}</td>
+          <td>${escapeHtml(inv.model_code || '-')}</td>
+          <td>${items.length}</td>
+          <td class="fw-bolder text-primary">${fmt(inv.total)} ج.م</td>
           <td>
-            <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-btn" data-index="${index}">
+            <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-btn" data-invoice-id="${inv.id}">
               ×
             </button>
           </td>
@@ -717,71 +682,59 @@
         els.savedOperationsBody.appendChild(tr);
 
         const detailTr = document.createElement('tr');
-        detailTr.className = 'op-details-row d-none';
-        detailTr.dataset.index = index;
+        detailTr.className = 'op-details-row' + (isOpen ? '' : ' d-none');
+        detailTr.dataset.invoiceId = inv.id;
 
-        const items = Array.isArray(op.items) ? op.items : [];
-        let detailsHtml = '';
-        if (items.length === 0) {
-          detailsHtml = `
-            <div class="p-1">
-              <div class="text-muted small text-center">
-                هذه الفاتورة محفوظة بدون بنود تفصيلية — أي فاتورة جديدة تحفظها ستظهر بنودها في جدول مثل "سجل الحسابات المضافة".
-              </div>
-            </div>
-          `;
-        } else {
-          const rowsHtml = items
-            .map(
-              (item, i) => `
-              <tr>
-                <td>${i + 1}</td>
-                <td><span class="badge badge-light-primary">${escapeHtml(item.printType || 'DTF')}</span></td>
-                <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
-                <td>${fmt(item.pieceArea, 1)} سم²</td>
-                <td>${item.qty}</td>
-                <td>${fmt(item.printWithWaste)} ج.م</td>
-                <td>${fmt(item.appliedPressCost)} ج.م</td>
-                <td class="fw-bolder">${fmt(item.unitTotal)} ج.م</td>
-                <td class="fw-bolder text-primary">${fmt(item.grandTotal)} ج.م</td>
-                <td>
-                  <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-item-btn" data-op-index="${index}" data-item-index="${i}">
-                    ×
-                  </button>
-                </td>
-              </tr>
-            `
-            )
-            .join('');
+        const rowsHtml = items
+          .map(
+            (item, i) => `
+            <tr>
+              <td>${i + 1}</td>
+              <td><span class="badge badge-light-primary">${escapeHtml(item.print_type)}</span></td>
+              <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
+              <td>${fmt(item.piece_area, 1)} سم²</td>
+              <td>${item.quantity}</td>
+              <td>${fmt(item.print_with_waste)} ج.م</td>
+              <td>${fmt(item.press_cost)} ج.م</td>
+              <td class="fw-bolder">${fmt(item.unit_total)} ج.م</td>
+              <td class="fw-bolder text-primary">${fmt(item.grand_total)} ج.م</td>
+              <td>
+                <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-item-btn" data-invoice-id="${inv.id}" data-item-id="${item.id}">
+                  ×
+                </button>
+              </td>
+            </tr>
+          `
+          )
+          .join('');
 
-          detailsHtml = `
-            <div class="table-responsive">
-              <table class="table table-hover mb-0">
-                <thead>
-                  <tr>
-                    <th>#</th>
-                    <th>نوع الطباعة</th>
-                    <th>المقاس (طول × عرض)</th>
-                    <th>المساحة</th>
-                    <th>الكمية</th>
-                    <th>طباعة + هدر</th>
-                    <th>الكبس</th>
-                    <th>سعر القطعة</th>
-                    <th>الإجمالي</th>
-                    <th>حذف</th>
-                  </tr>
-                </thead>
-                <tbody>${rowsHtml}</tbody>
-                <tfoot>
-                  <tr class="table-light fw-bolder">
-                    <td colspan="8" class="text-end">إجمالي الجدول الكلي:</td>
-                    <td colspan="2" class="text-primary fs-5">${fmt(op.total)} ج.م</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          `;
-        }
+        const detailsHtml = `
+          <div class="table-responsive">
+            <table class="table table-hover mb-0">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>نوع الطباعة</th>
+                  <th>المقاس (طول × عرض)</th>
+                  <th>المساحة</th>
+                  <th>الكمية</th>
+                  <th>طباعة + هدر</th>
+                  <th>الكبس</th>
+                  <th>سعر القطعة</th>
+                  <th>الإجمالي</th>
+                  <th>حذف</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+              <tfoot>
+                <tr class="table-light fw-bolder">
+                  <td colspan="8" class="text-end">إجمالي الجدول الكلي:</td>
+                  <td colspan="2" class="text-primary fs-5">${fmt(inv.total)} ج.م</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        `;
 
         detailTr.innerHTML = `<td colspan="6" class="p-0">${detailsHtml}</td>`;
         els.savedOperationsBody.appendChild(detailTr);
@@ -789,24 +742,39 @@
       els.clearOperationsBtn.classList.remove('d-none');
     }
 
-    // When print material changes, load its saved meter price
+    // Print material change
     els.printType.addEventListener('change', () => {
-      const selected = printTypes.find((t) => t.name === els.printType.value);
+      const selected = (state.materials || []).find((m) => m.name === els.printType.value);
       if (selected) {
-        els.meterPrice.value = selected.price;
+        els.meterPrice.value = selected.meter_price;
+        els.paperWidth.value = selected.paper_width ?? 60;
       }
-      saveSettings();
       compute();
     });
 
-    // When meterPrice changes, update the active print material's price too
-    els.meterPrice.addEventListener('input', () => {
-      const selected = printTypes.find((t) => t.name === els.printType.value);
-      if (selected) {
-        selected.price = num(els.meterPrice, 0);
-        savePrintTypes();
-      }
-    });
+    // Save updated meter price & paper width for selected material to DB (debounced)
+    let materialUpdateTimer = null;
+    function syncSelectedMaterialToDb() {
+      const selected = (state.materials || []).find((m) => m.name === els.printType.value);
+      if (!selected) return;
+      const newPrice = num(els.meterPrice, 0);
+      const newPaperWidth = Math.max(num(els.paperWidth, 60), 1);
+      selected.meter_price = newPrice;
+      selected.paper_width = newPaperWidth;
+      clearTimeout(materialUpdateTimer);
+      materialUpdateTimer = setTimeout(async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.materialsUpdateBase}/${selected.id}`, 'PUT', {
+            meter_price: newPrice,
+            paper_width: newPaperWidth,
+          });
+          state.materials = data.materials;
+        } catch (e) {}
+      }, 450);
+    }
+
+    els.meterPrice.addEventListener('input', syncSelectedMaterialToDb);
+    els.paperWidth.addEventListener('input', syncSelectedMaterialToDb);
 
     // Add new printing material inline toggle
     els.addPrintTypeBtn.addEventListener('click', () => {
@@ -820,46 +788,69 @@
       els.newPrintTypePrice.value = '';
     });
 
-    els.saveNewPrintTypeBtn.addEventListener('click', () => {
+    els.saveNewPrintTypeBtn.addEventListener('click', async () => {
       const name = els.newPrintTypeName.value.trim();
       const price = num(els.newPrintTypePrice, 200);
       if (!name) return;
 
-      const existing = printTypes.find((t) => t.name === name);
-      if (existing) {
-        existing.price = price;
-      } else {
-        printTypes.push({ name, price });
-      }
-      savePrintTypes();
-      renderPrintTypeSelect(name);
-      els.meterPrice.value = price;
-      els.newPrintTypeBox.classList.add('d-none');
-      els.newPrintTypeName.value = '';
-      els.newPrintTypePrice.value = '';
-      saveSettings();
-      compute();
+      try {
+        const data = await apiRequest(ROUTES.materialsStore, 'POST', {
+          name,
+          meter_price: price,
+          paper_width: Math.max(num(els.paperWidth, 60), 1),
+        });
+        state.materials = data.materials;
+        renderPrintTypeSelect(data.material.name);
+        els.newPrintTypeBox.classList.add('d-none');
+        els.newPrintTypeName.value = '';
+        els.newPrintTypePrice.value = '';
+        compute();
+      } catch (e) {}
     });
 
-    // All calculation inputs
+    // Live calculation preview
     document.querySelectorAll('.calc-input').forEach((input) => {
-      input.addEventListener('input', () => {
-        saveSettings();
-        compute();
-      });
-      input.addEventListener('change', () => {
-        saveSettings();
-        compute();
+      input.addEventListener('input', compute);
+      input.addEventListener('change', compute);
+    });
+
+    // Sync operation meta (operation_number, customer_name, model_code) with DB
+    let metaTimer = null;
+    function syncMetaToServer() {
+      clearTimeout(metaTimer);
+      metaTimer = setTimeout(async () => {
+        try {
+          const data = await apiRequest(ROUTES.draftMeta, 'POST', {
+            operation_number: Math.max(parseInt(els.operationNumber.value, 10) || 1, 1),
+            customer_name: els.customerName.value.trim() || null,
+            model_code: els.modelCode.value.trim() || null,
+          });
+          applyState(data, false);
+        } catch (e) {}
+      }, 450);
+    }
+
+    [els.operationNumber, els.customerName, els.modelCode].forEach((el) => {
+      el.addEventListener('input', () => {
+        renderTable();
+        syncMetaToServer();
       });
     });
 
-    // Add item to table
-    els.addToListBtn.addEventListener('click', () => {
+    // Add calculated item to draft invoice in DB
+    els.addToListBtn.addEventListener('click', async () => {
       const current = compute();
-      if (current.pieceArea <= 0) return;
-      savedItems.push(current);
-      saveTableItems();
-      renderTable();
+      if (current.piece_area <= 0) return;
+
+      try {
+        const data = await apiRequest(ROUTES.draftItemsStore, 'POST', {
+          ...current,
+          operation_number: Math.max(parseInt(els.operationNumber.value, 10) || 1, 1),
+          customer_name: els.customerName.value.trim() || null,
+          model_code: els.modelCode.value.trim() || null,
+        });
+        applyState(data, true);
+      } catch (e) {}
     });
 
     // Reset dimensions
@@ -870,115 +861,90 @@
       compute();
     });
 
-    // Clear table
-    els.clearTableBtn.addEventListener('click', () => {
-      savedItems = [];
-      saveTableItems();
-      renderTable();
+    // Clear draft items in DB
+    els.clearTableBtn.addEventListener('click', async () => {
+      try {
+        const data = await apiRequest(ROUTES.draftItemsClear, 'DELETE');
+        applyState(data, false);
+      } catch (e) {}
     });
 
-    // Delete single row
-    els.calcHistoryBody.addEventListener('click', (e) => {
+    // Delete single item from draft invoice in DB
+    els.calcHistoryBody.addEventListener('click', async (e) => {
       const btn = e.target.closest('.remove-row-btn');
       if (!btn) return;
-      const idx = parseInt(btn.dataset.index, 10);
-      savedItems.splice(idx, 1);
-      saveTableItems();
-      renderTable();
+      const itemId = btn.dataset.itemId;
+      try {
+        const data = await apiRequest(`${ROUTES.draftItemsDeleteBase}/${itemId}`, 'DELETE');
+        applyState(data, false);
+      } catch (e) {}
     });
 
-    // Operation meta inputs
-    [els.operationNumber, els.customerName, els.modelCode].forEach((el) => {
-      el.addEventListener('input', () => {
-        saveOperationMeta();
-        renderTable();
-      });
-    });
-
-    // Save current operation and start next (+1 operation number)
-    els.newOperationBtn.addEventListener('click', () => {
-      const currentNum = Math.max(parseInt(els.operationNumber.value, 10) || 1, 1);
-      if (savedItems.length > 0) {
-        const total = savedItems.reduce((acc, item) => acc + item.grandTotal, 0);
-        savedOperations.unshift({
-          operationNumber: currentNum,
-          customerName: els.customerName.value.trim(),
-          modelCode: els.modelCode.value.trim(),
-          itemsCount: savedItems.length,
-          total,
-          items: savedItems.slice(),
+    // Finalize current draft invoice & start next (+1 operation number)
+    els.newOperationBtn.addEventListener('click', async () => {
+      try {
+        const data = await apiRequest(ROUTES.draftFinalize, 'POST', {
+          operation_number: Math.max(parseInt(els.operationNumber.value, 10) || 1, 1),
+          customer_name: els.customerName.value.trim() || null,
+          model_code: els.modelCode.value.trim() || null,
         });
-        saveOperationsList();
-        renderSavedOperations();
-      }
-
-      els.operationNumber.value = currentNum + 1;
-      els.customerName.value = '';
-      els.modelCode.value = '';
-      savedItems = [];
-      saveOperationMeta();
-      saveTableItems();
-      renderTable();
+        applyState(data, true);
+      } catch (e) {}
     });
 
-    // Clear saved operations
-    els.clearOperationsBtn.addEventListener('click', () => {
-      savedOperations = [];
-      saveOperationsList();
-      renderSavedOperations();
+    // Clear all saved invoices in DB
+    els.clearOperationsBtn.addEventListener('click', async () => {
+      try {
+        const data = await apiRequest(ROUTES.invoicesClear, 'DELETE');
+        openInvoiceIds.clear();
+        applyState(data, false);
+      } catch (e) {}
     });
 
-    // Toggle accordion details or delete saved operation / item
-    els.savedOperationsBody.addEventListener('click', (e) => {
+    // Saved invoices accordion & delete actions
+    els.savedOperationsBody.addEventListener('click', async (e) => {
       const itemDeleteBtn = e.target.closest('.remove-op-item-btn');
       if (itemDeleteBtn) {
-        const opIdx = parseInt(itemDeleteBtn.dataset.opIndex, 10);
-        const itemIdx = parseInt(itemDeleteBtn.dataset.itemIndex, 10);
-        const op = savedOperations[opIdx];
-        if (op && Array.isArray(op.items)) {
-          op.items.splice(itemIdx, 1);
-          op.itemsCount = op.items.length;
-          op.total = op.items.reduce((acc, it) => acc + it.grandTotal, 0);
-          if (op.items.length === 0) {
-            savedOperations.splice(opIdx, 1);
-          }
-          saveOperationsList();
-          renderSavedOperations();
-          const detailRow = els.savedOperationsBody.querySelector(`.op-details-row[data-index="${opIdx}"]`);
-          const summaryRow = els.savedOperationsBody.querySelector(`.op-summary-row[data-index="${opIdx}"]`);
-          if (detailRow && summaryRow) {
-            detailRow.classList.remove('d-none');
-            const chevron = summaryRow.querySelector('.op-chevron');
-            if (chevron) chevron.textContent = '▾';
-          }
-        }
+        const invoiceId = parseInt(itemDeleteBtn.dataset.invoiceId, 10);
+        const itemId = itemDeleteBtn.dataset.itemId;
+        openInvoiceIds.add(invoiceId);
+        try {
+          const data = await apiRequest(`${ROUTES.draftItemsDeleteBase}/${itemId}`, 'DELETE');
+          applyState(data, false);
+        } catch (err) {}
         return;
       }
 
-      const btn = e.target.closest('.remove-op-btn');
-      if (btn) {
-        const idx = parseInt(btn.dataset.index, 10);
-        savedOperations.splice(idx, 1);
-        saveOperationsList();
-        renderSavedOperations();
+      const deleteOpBtn = e.target.closest('.remove-op-btn');
+      if (deleteOpBtn) {
+        const invoiceId = parseInt(deleteOpBtn.dataset.invoiceId, 10);
+        openInvoiceIds.delete(invoiceId);
+        try {
+          const data = await apiRequest(`${ROUTES.invoicesDeleteBase}/${invoiceId}`, 'DELETE');
+          applyState(data, false);
+        } catch (err) {}
         return;
       }
 
       const summaryRow = e.target.closest('.op-summary-row');
       if (!summaryRow) return;
-      const idx = summaryRow.dataset.index;
-      const detailRow = els.savedOperationsBody.querySelector(`.op-details-row[data-index="${idx}"]`);
+      const invoiceId = parseInt(summaryRow.dataset.invoiceId, 10);
+      const detailRow = els.savedOperationsBody.querySelector(`.op-details-row[data-invoice-id="${invoiceId}"]`);
       const chevron = summaryRow.querySelector('.op-chevron');
       if (detailRow) {
         const isHidden = detailRow.classList.toggle('d-none');
+        if (isHidden) {
+          openInvoiceIds.delete(invoiceId);
+        } else {
+          openInvoiceIds.add(invoiceId);
+        }
         if (chevron) chevron.textContent = isHidden ? '▸' : '▾';
       }
     });
 
-    loadSettings();
+    renderPrintTypeSelect();
+    applyState(state, true);
     compute();
-    renderTable();
-    renderSavedOperations();
   });
 </script>
 @endsection
