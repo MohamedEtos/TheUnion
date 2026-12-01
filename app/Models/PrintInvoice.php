@@ -14,6 +14,7 @@ class PrintInvoice extends Model
         'model_code',
         'status',
         'total',
+        'queued_at',
         'started_at',
         'completed_at',
     ];
@@ -21,6 +22,7 @@ class PrintInvoice extends Model
     protected $casts = [
         'operation_number' => 'integer',
         'total' => 'float',
+        'queued_at' => 'datetime',
         'started_at' => 'datetime',
         'completed_at' => 'datetime',
     ];

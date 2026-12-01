@@ -2,7 +2,12 @@
 
 @section('title', 'حاسبة تكلفة الطباعة')
 
+@section('vendor-style')
+  <link rel="stylesheet" href="{{ asset('vendors/css/file-uploaders/dropzone.min.css') }}">
+@endsection
+
 @section('page-style')
+  @vite('resources/scss/base/plugins/forms/form-file-uploader.scss')
   @vite('resources/css/pages/print-calculator.css')
 @endsection
 
@@ -101,7 +106,7 @@
             <!-- Piece Dimensions -->
             <h6 class="fw-bolder mb-1">مقاس القطعة والكمية</h6>
             <div class="row g-1 mb-1">
-              <div class="col-md-3 col-6">
+              <div class="col-md-4 col-6">
                 <label class="form-label" for="pieceLength">الطول (سم)</label>
                 <div class="input-group">
                   <input type="number" step="0.1" min="0" id="pieceLength" class="form-control calc-input" placeholder="مثال: 25" value="20" />
@@ -109,7 +114,7 @@
                 </div>
               </div>
 
-              <div class="col-md-3 col-6">
+              <div class="col-md-4 col-6">
                 <label class="form-label" for="pieceWidth">العرض (سم)</label>
                 <div class="input-group">
                   <input type="number" step="0.1" min="0" id="pieceWidth" class="form-control calc-input" placeholder="مثال: 15" value="15" />
@@ -117,7 +122,7 @@
                 </div>
               </div>
 
-              <div class="col-md-2 col-6">
+              <div class="col-md-4 col-6">
                 <label class="form-label" for="quantity">الكمية</label>
                 <div class="input-group">
                   <input type="number" step="1" min="1" id="quantity" class="form-control calc-input" value="1" />
@@ -125,9 +130,14 @@
                 </div>
               </div>
 
-              <div class="col-md-4 col-6">
-                <label class="form-label" for="pieceImage">صورة الطباعة (اختياري)</label>
-                <input type="file" id="pieceImage" class="form-control" accept="image/*" />
+              <div class="col-12 mt-1">
+                <div class="d-flex justify-content-between align-items-center mb-50">
+                  <label class="form-label mb-0">صورة الطباعة (اختياري - يدعم السحب والإفلات أو <kbd>Ctrl+V</kbd>)</label>
+                  <span id="imageCompressionBadge" class="badge badge-light-info d-none"></span>
+                </div>
+                <div id="pieceImageDropzone" class="dropzone dropzone-area piece-image-dropzone">
+                  <div class="dz-message">اسحب الصورة هنا أو اضغط للاختيار، أو الصقها مباشرة بـ Ctrl+V </div>
+                </div>
               </div>
             </div>
 
@@ -345,6 +355,15 @@
     </div>
   </div>
 </section>
+@endsection
+
+@section('vendor-script')
+  <script src="{{ asset('vendors/js/file-uploaders/dropzone.min.js') }}"></script>
+  <script>
+    if (window.Dropzone) {
+      window.Dropzone.autoDiscover = false;
+    }
+  </script>
 @endsection
 
 @section('page-script')

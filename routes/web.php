@@ -50,6 +50,8 @@ Route::prefix('print-machines')->name('print-machines.')->group(function () {
     Route::get('/orders', [PrintMachineController::class, 'list'])->name('orders');
     Route::post('/items/{item}/toggle-confirm', [PrintMachineController::class, 'toggleConfirm'])->name('items.toggle-confirm');
     Route::post('/items/{item}/toggle-status', [PrintMachineController::class, 'toggleItemStatus'])->name('items.toggle-status');
+    Route::patch('/items/{item}/quantity', [PrintMachineController::class, 'updateItemQuantity'])->name('items.update-quantity');
+    Route::post('/items/{item}/toggle-press', [PrintMachineController::class, 'toggleItemPress'])->name('items.toggle-press');
     Route::post('/orders/{invoice}/confirm-all', [PrintMachineController::class, 'confirmAll'])->name('orders.confirm-all');
     Route::post('/orders/{invoice}/start', [PrintMachineController::class, 'startPrinting'])->name('orders.start');
     Route::post('/orders/{invoice}/complete', [PrintMachineController::class, 'completePrinting'])->name('orders.complete');

@@ -32,6 +32,19 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  function formatDateTime(value) {
+    if (!value) return '-';
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return '-';
+    return date.toLocaleString('en-GB', {
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
   async function apiRequest(url, method = 'GET', body = null) {
     const options = {
       method,
@@ -110,10 +123,10 @@ document.addEventListener('DOMContentLoaded', function () {
             ? `<img src="${escapeHtml(item.image_url)}" alt="صورة" class="print-thumb" data-full-url="${escapeHtml(item.image_url)}" data-title="عملية #${escapeHtml(order.operation_number)} - ${escapeHtml(item.print_type)}" />`
             : '<span class="text-muted small">لا توجد</span>';
 
-          const pressCell =
-            item.press_cost > 0
-              ? '<span class="badge badge-light-success">نعم</span>'
-              : '<span class="badge badge-light-secondary">لا</span>';
+          const hasPress = Number(item.press_cost) > 0;
+          const pressCell = hasPress
+            ? `<button type="button" class="btn btn-sm btn-success toggle-item-press-btn" data-item-id="${item.id}" title="اضغط لتغيير حالة الكبس">نعم</button>`
+            : `<button type="button" class="btn btn-sm btn-outline-secondary toggle-item-press-btn" data-item-id="${item.id}" title="اضغط لتغيير حالة الكبس">لا</button>`;
 
           const statusBtn = isCompleted
             ? `<button type="button" class="btn btn-sm btn-success toggle-item-status-btn" data-order-id="${order.id}" data-item-id="${item.id}">✓ تمت الطباعة</button>`
@@ -124,15 +137,27 @@ document.addEventListener('DOMContentLoaded', function () {
               <td>${idx + 1}</td>
               <td>${imageCell}</td>
               <td><span class="badge badge-light-primary">${escapeHtml(item.print_type)}</span></td>
-              <td>${fmt(item.paper_width, 0)} سم</td>
               <td class="fw-bolder">${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
-              <td class="fw-bolder text-primary fs-6">${item.quantity}</td>
+              <td>
+                <input
+                  type="number"
+                  min="1"
+                  step="1"
+                  class="form-control form-control-sm fw-bolder text-primary item-quantity-input"
+                  style="width: 85px;"
+                  data-item-id="${item.id}"
+                  data-original-qty="${item.quantity}"
+                  value="${item.quantity}"
+                />
+              </td>
               <td>${pressCell}</td>
               <td>${statusBtn}</td>
             </tr>
           `;
         })
         .join('');
+
+      const startDateValue = order.queued_at || order.started_at || order.created_at;
 
       const card = document.createElement('div');
       card.className = `card machine-order-card mb-2 ${borderClass}`;
@@ -144,6 +169,7 @@ document.addEventListener('DOMContentLoaded', function () {
             ${statusBadge}
             <span class="text-muted">| العميل: <strong>${escapeHtml(customerName)}</strong></span>
             ${order.model_code ? `<span class="text-muted">| الموديل: <strong>${escapeHtml(order.model_code)}</strong></span>` : ''}
+            <span class="text-muted">| تاريخ بدء التشغيل: <strong>${escapeHtml(formatDateTime(startDateValue))}</strong></span>
             <span class="badge badge-light-info">${completedCount} / ${items.length} مطبوع</span>
           </div>
           <div class="d-flex flex-wrap align-items-center gap-50">
@@ -161,7 +187,6 @@ document.addEventListener('DOMContentLoaded', function () {
                 <th>#</th>
                 <th>الصورة</th>
                 <th>نوع الطباعة</th>
-                <th>عرض الورق</th>
                 <th>المقاس (طول × عرض)</th>
                 <th>الكمية</th>
                 <th>الكبس</th>
@@ -230,6 +255,20 @@ document.addEventListener('DOMContentLoaded', function () {
       return;
     }
 
+    const togglePressBtn = e.target.closest('.toggle-item-press-btn');
+    if (togglePressBtn) {
+      const itemId = parseInt(togglePressBtn.dataset.itemId, 10);
+      togglePressBtn.disabled = true;
+      try {
+        const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-press`, 'POST');
+        orders = data.orders || [];
+        renderOrders();
+      } catch (err) {
+        togglePressBtn.disabled = false;
+      }
+      return;
+    }
+
     const startBtn = e.target.closest('.start-printing-btn');
     if (startBtn) {
       const orderId = startBtn.dataset.orderId;
@@ -238,6 +277,41 @@ document.addEventListener('DOMContentLoaded', function () {
         orders = data.orders || [];
         renderOrders();
       } catch (err) {}
+    }
+  });
+
+  els.ordersContainer.addEventListener('change', async (e) => {
+    const qtyInput = e.target.closest('.item-quantity-input');
+    if (!qtyInput) return;
+
+    const itemId = parseInt(qtyInput.dataset.itemId, 10);
+    const originalQty = parseInt(qtyInput.dataset.originalQty, 10);
+    const nextQty = parseInt(qtyInput.value, 10);
+
+    if (!Number.isInteger(nextQty) || nextQty < 1) {
+      qtyInput.value = originalQty;
+      return;
+    }
+
+    if (nextQty === originalQty) return;
+
+    qtyInput.disabled = true;
+    try {
+      const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/quantity`, 'PATCH', {
+        quantity: nextQty,
+      });
+      orders = data.orders || [];
+      renderOrders();
+    } catch (err) {
+      qtyInput.value = originalQty;
+      qtyInput.disabled = false;
+    }
+  });
+
+  els.ordersContainer.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.classList.contains('item-quantity-input')) {
+      e.preventDefault();
+      e.target.blur();
     }
   });
 

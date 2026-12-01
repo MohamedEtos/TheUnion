@@ -29,7 +29,8 @@ document.addEventListener('DOMContentLoaded', function () {
     pieceLength: document.getElementById('pieceLength'),
     pieceWidth: document.getElementById('pieceWidth'),
     quantity: document.getElementById('quantity'),
-    pieceImage: document.getElementById('pieceImage'),
+    pieceImageDropzone: document.getElementById('pieceImageDropzone'),
+    imageCompressionBadge: document.getElementById('imageCompressionBadge'),
     enablePress: document.getElementById('enablePress'),
     pressConditionType: document.getElementById('pressConditionType'),
     pressThreshold: document.getElementById('pressThreshold'),
@@ -517,6 +518,149 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   });
 
+  let compressedImageFile = null;
+  let pieceDropzone = null;
+  let isSwappingDropzoneFile = false;
+
+  function formatBytes(bytes) {
+    if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+  }
+
+  function canvasToBlob(canvas, type, quality) {
+    return new Promise((resolve) => canvas.toBlob(resolve, type, quality));
+  }
+
+  async function compressImageToWebp(file) {
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = objectUrl;
+      });
+
+      const MAX_SIDE = 1280;
+      const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+      const targetW = Math.max(1, Math.round(img.width * scale));
+      const targetH = Math.max(1, Math.round(img.height * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      const TARGET_BYTES = 100 * 1024;
+      const qualitySteps = [0.72, 0.58, 0.46, 0.36];
+      let bestBlob = null;
+
+      for (const q of qualitySteps) {
+        const blob = await canvasToBlob(canvas, 'image/webp', q);
+        if (!blob) break;
+        bestBlob = blob;
+        if (blob.size <= TARGET_BYTES) break;
+      }
+
+      if (!bestBlob) return file;
+
+      const baseName = (file.name || 'pasted-image').replace(/\.[^/.]+$/, '') || 'image';
+      const webpFile = new File([bestBlob], `${baseName}.webp`, {
+        type: 'image/webp',
+        lastModified: Date.now(),
+      });
+      webpFile._isCompressedWebp = true;
+      return webpFile;
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
+  }
+
+  if (window.Dropzone && els.pieceImageDropzone) {
+    window.Dropzone.autoDiscover = false;
+    pieceDropzone = new window.Dropzone(els.pieceImageDropzone, {
+      url: '#',
+      autoProcessQueue: false,
+      maxFiles: 1,
+      acceptedFiles: 'image/*',
+      addRemoveLinks: true,
+      dictRemoveFile: 'حذف الصورة',
+      dictInvalidFileType: 'يرجى اختيار ملف صورة صالح.',
+      thumbnailWidth: 120,
+      thumbnailHeight: 120,
+      init() {
+        this.on('addedfile', async (file) => {
+          if (this.files.length > 1) {
+            this.files.slice(0, -1).forEach((oldFile) => {
+              isSwappingDropzoneFile = true;
+              this.removeFile(oldFile);
+              isSwappingDropzoneFile = false;
+            });
+          }
+
+          if (file._isCompressedWebp) {
+            compressedImageFile = file;
+            return;
+          }
+
+          const originalSize = file.size;
+          try {
+            const webpFile = await compressImageToWebp(file);
+            if (!this.files.includes(file)) return;
+
+            isSwappingDropzoneFile = true;
+            this.removeFile(file);
+            isSwappingDropzoneFile = false;
+
+            this.addFile(webpFile);
+
+            if (els.imageCompressionBadge) {
+              els.imageCompressionBadge.textContent = `WebP: ${formatBytes(originalSize)} → ${formatBytes(webpFile.size)}`;
+              els.imageCompressionBadge.classList.remove('d-none');
+            }
+          } catch (err) {
+            compressedImageFile = file;
+          }
+        });
+
+        this.on('removedfile', () => {
+          if (isSwappingDropzoneFile) return;
+          compressedImageFile = null;
+          if (els.imageCompressionBadge) {
+            els.imageCompressionBadge.classList.add('d-none');
+            els.imageCompressionBadge.textContent = '';
+          }
+        });
+      },
+    });
+  }
+
+  document.addEventListener('paste', (e) => {
+    if (!pieceDropzone || !e.clipboardData) return;
+
+    let pastedFile = null;
+    const items = Array.from(e.clipboardData.items || []);
+    const imageItem = items.find((item) => item.type && item.type.startsWith('image/'));
+    if (imageItem) {
+      pastedFile = imageItem.getAsFile();
+    } else if (e.clipboardData.files && e.clipboardData.files.length > 0) {
+      pastedFile = Array.from(e.clipboardData.files).find((f) => f.type && f.type.startsWith('image/')) || null;
+    }
+
+    if (!pastedFile) return;
+
+    e.preventDefault();
+    const namedFile = new File([pastedFile], pastedFile.name || `clipboard-${Date.now()}.png`, {
+      type: pastedFile.type || 'image/png',
+    });
+    pieceDropzone.removeAllFiles(true);
+    pieceDropzone.addFile(namedFile);
+  });
+
   els.addToListBtn.addEventListener('click', async () => {
     const current = compute();
     if (current.piece_area <= 0) return;
@@ -530,13 +674,20 @@ document.addEventListener('DOMContentLoaded', function () {
     if (els.modelCode.value.trim()) {
       formData.append('model_code', els.modelCode.value.trim());
     }
-    if (els.pieceImage && els.pieceImage.files && els.pieceImage.files[0]) {
-      formData.append('image', els.pieceImage.files[0]);
+    if (compressedImageFile) {
+      formData.append('image', compressedImageFile, compressedImageFile.name);
     }
 
     try {
       const data = await apiRequest(ROUTES.draftItemsStore, 'POST', formData);
-      if (els.pieceImage) els.pieceImage.value = '';
+      if (pieceDropzone) {
+        pieceDropzone.removeAllFiles(true);
+      }
+      compressedImageFile = null;
+      if (els.imageCompressionBadge) {
+        els.imageCompressionBadge.classList.add('d-none');
+        els.imageCompressionBadge.textContent = '';
+      }
       applyState(data, true);
     } catch (e) {}
   });

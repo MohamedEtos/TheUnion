@@ -164,7 +164,7 @@ class PrintCalculatorController extends Controller
             'press_cost' => ['required', 'numeric', 'min:0'],
             'unit_total' => ['required', 'numeric', 'min:0'],
             'grand_total' => ['required', 'numeric', 'min:0'],
-            'image' => ['nullable', 'image', 'max:5120'],
+            'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
         ], [
             'operation_number.unique' => 'رقم العملية مستخدم بالفعل في فاتورة أخرى.',
         ]);
@@ -299,7 +299,10 @@ class PrintCalculatorController extends Controller
     public function sendToPrint(PrintInvoice $invoice): JsonResponse
     {
         if ($invoice->status === 'saved') {
-            $invoice->update(['status' => 'in_queue']);
+            $invoice->update([
+                'status' => 'in_queue',
+                'queued_at' => now(),
+            ]);
         }
 
         return response()->json($this->buildState($this->getOrCreateDraft()));
