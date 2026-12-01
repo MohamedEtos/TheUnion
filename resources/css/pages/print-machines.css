@@ -40,3 +40,7 @@
   object-fit: contain;
   border-radius: 0.428rem;
 }
+
+#print-admin-section .admin-item-done {
+  background-color: rgba(115, 103, 240, 0.07) !important;
+}

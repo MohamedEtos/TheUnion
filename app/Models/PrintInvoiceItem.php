@@ -23,6 +23,7 @@ class PrintInvoiceItem extends Model
         'grand_total',
         'is_confirmed',
         'status',
+        'press_status',
         'image_path',
     ];
 

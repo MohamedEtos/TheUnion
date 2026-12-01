@@ -1,6 +1,6 @@
 @extends('layouts/contentLayoutMaster')
 
-@section('title', 'ماكينات الطباعة')
+@section('title', 'قسم DTF - ماكينات ')
 
 @section('page-style')
   @vite('resources/css/pages/print-machines.css')
@@ -11,14 +11,25 @@
   <div class="card mb-2">
     <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-1 py-1">
       <div class="d-flex flex-wrap align-items-center gap-1">
-        <h4 class="mb-0">أوامر تشغيل ماكينات الطباعة</h4>
+        <h4 class="mb-0">أوامر تشغيل ماكينات الطباعة - قسم DTF</h4>
         <span id="queueCountBadge" class="badge rounded-pill badge-light-warning">قيد الانتظار: 0</span>
         <span id="printingCountBadge" class="badge rounded-pill badge-light-success">قيد التشغيل: 0</span>
       </div>
-      <button type="button" id="refreshOrdersBtn" class="btn btn-sm btn-outline-primary">
-        <i data-feather="refresh-cw" class="me-25"></i>
-        تحديث
-      </button>
+      <div class="d-flex flex-wrap align-items-center gap-50">
+        <a href="{{ route('print-machines') }}" class="btn btn-sm btn-primary">
+          قسم DTF
+        </a>
+        <a href="{{ route('lazer-machines') }}" class="btn btn-sm btn-outline-secondary">
+          قسم الليزر (Lazer)
+        </a>
+        <a href="{{ route('press-machines') }}" class="btn btn-sm btn-outline-secondary">
+          قسم الكبس
+        </a>
+        <button type="button" id="refreshOrdersBtn" class="btn btn-sm btn-outline-primary">
+          <i data-feather="refresh-cw" class="me-25"></i>
+          تحديث
+        </button>
+      </div>
     </div>
   </div>
 
@@ -51,6 +62,7 @@
 <script>
   window.PrintMachinesConfig = {
     csrfToken: "{{ csrf_token() }}",
+    department: "dtf",
     routes: {
       ordersList: "{{ route('print-machines.orders') }}",
       itemsBase: "{{ url('/print-machines/items') }}",

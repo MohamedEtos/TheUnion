@@ -34,9 +34,27 @@
     },
     {
       "url": "print-machines",
-      "name": "ماكينات الطباعة",
+      "name": "قسم DTF",
       "icon": "cpu",
       "slug": "print-machines"
+    },
+    {
+      "url": "lazer-machines",
+      "name": "قسم الليزر (Lazer)",
+      "icon": "layers",
+      "slug": "lazer-machines"
+    },
+    {
+      "url": "press-machines",
+      "name": "قسم الكبس",
+      "icon": "zap",
+      "slug": "press-machines"
+    },
+    {
+      "url": "print-admin",
+      "name": "متابعة الأوردرات ",
+      "icon": "clipboard",
+      "slug": "print-admin"
     },
     {
       "url": "app/email",

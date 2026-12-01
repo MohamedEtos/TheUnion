@@ -17,6 +17,9 @@ use App\Http\Controllers\AuthenticationController;
 use App\Http\Controllers\ChartsController;
 use App\Http\Controllers\PrintCalculatorController;
 use App\Http\Controllers\PrintMachineController;
+use App\Http\Controllers\LazerMachineController;
+use App\Http\Controllers\PrintAdminController;
+use App\Http\Controllers\PressMachineController;
 
 /*
 |--------------------------------------------------------------------------
@@ -47,6 +50,7 @@ Route::prefix('print-calculator')->name('print-calculator.')->group(function () 
 
 Route::get('/print-machines', [PrintMachineController::class, 'index'])->name('print-machines');
 Route::prefix('print-machines')->name('print-machines.')->group(function () {
+    Route::get('/lazer', [LazerMachineController::class, 'index'])->name('lazer');
     Route::get('/orders', [PrintMachineController::class, 'list'])->name('orders');
     Route::post('/items/{item}/toggle-confirm', [PrintMachineController::class, 'toggleConfirm'])->name('items.toggle-confirm');
     Route::post('/items/{item}/toggle-status', [PrintMachineController::class, 'toggleItemStatus'])->name('items.toggle-status');
@@ -55,6 +59,29 @@ Route::prefix('print-machines')->name('print-machines.')->group(function () {
     Route::post('/orders/{invoice}/confirm-all', [PrintMachineController::class, 'confirmAll'])->name('orders.confirm-all');
     Route::post('/orders/{invoice}/start', [PrintMachineController::class, 'startPrinting'])->name('orders.start');
     Route::post('/orders/{invoice}/complete', [PrintMachineController::class, 'completePrinting'])->name('orders.complete');
+});
+
+Route::get('/lazer-machines', [LazerMachineController::class, 'index'])->name('lazer-machines');
+Route::prefix('lazer-machines')->name('lazer-machines.')->group(function () {
+    Route::get('/orders', [LazerMachineController::class, 'list'])->name('orders');
+    Route::post('/items/{item}/toggle-confirm', [LazerMachineController::class, 'toggleConfirm'])->name('items.toggle-confirm');
+    Route::post('/items/{item}/toggle-status', [LazerMachineController::class, 'toggleItemStatus'])->name('items.toggle-status');
+    Route::patch('/items/{item}/quantity', [LazerMachineController::class, 'updateItemQuantity'])->name('items.update-quantity');
+    Route::post('/items/{item}/toggle-press', [LazerMachineController::class, 'toggleItemPress'])->name('items.toggle-press');
+    Route::post('/orders/{invoice}/confirm-all', [LazerMachineController::class, 'confirmAll'])->name('orders.confirm-all');
+    Route::post('/orders/{invoice}/start', [LazerMachineController::class, 'startPrinting'])->name('orders.start');
+    Route::post('/orders/{invoice}/complete', [LazerMachineController::class, 'completePrinting'])->name('orders.complete');
+});
+
+Route::get('/print-admin', [PrintAdminController::class, 'index'])->name('print-admin');
+Route::get('/print-admin/orders', [PrintAdminController::class, 'orders'])->name('print-admin.orders');
+
+Route::get('/press-machines', [PressMachineController::class, 'index'])->name('press-machines');
+Route::prefix('press-machines')->name('press-machines.')->group(function () {
+    Route::get('/orders', [PressMachineController::class, 'list'])->name('orders');
+    Route::post('/items/{item}/toggle-press-status', [PressMachineController::class, 'toggleItemPressStatus'])->name('items.toggle-press-status');
+    Route::patch('/items/{item}/quantity', [PressMachineController::class, 'updateItemQuantity'])->name('items.update-quantity');
+    Route::post('/orders/{invoice}/start', [PressMachineController::class, 'startPressing'])->name('orders.start');
 });
 
 

@@ -3,6 +3,7 @@ document.addEventListener('DOMContentLoaded', function () {
   if (!cfg) return;
 
   const CSRF_TOKEN = cfg.csrfToken || '';
+  const DEPARTMENT = cfg.department || 'dtf';
   const ROUTES = cfg.routes;
   let orders = cfg.initialOrders || [];
 
@@ -46,6 +47,7 @@ document.addEventListener('DOMContentLoaded', function () {
   }
 
   async function apiRequest(url, method = 'GET', body = null) {
+    let targetUrl = url;
     const options = {
       method,
       headers: {
@@ -54,10 +56,13 @@ document.addEventListener('DOMContentLoaded', function () {
         'X-CSRF-TOKEN': CSRF_TOKEN,
       },
     };
-    if (body !== null) {
-      options.body = JSON.stringify(body);
+    if (method.toUpperCase() === 'GET') {
+      const separator = targetUrl.includes('?') ? '&' : '?';
+      targetUrl = `${targetUrl}${separator}department=${encodeURIComponent(DEPARTMENT)}`;
+    } else {
+      options.body = JSON.stringify({ ...(body || {}), department: DEPARTMENT });
     }
-    const res = await fetch(url, options);
+    const res = await fetch(targetUrl, options);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data?.message || 'Request failed');
@@ -99,7 +104,7 @@ document.addEventListener('DOMContentLoaded', function () {
     orders.forEach((order) => {
       const items = Array.isArray(order.items) ? order.items : [];
       const customerName = order.customer ? order.customer.name : '-';
-      const isPrinting = order.status === 'printing';
+      const isPrinting = items.some((i) => i.status === 'printing');
       const completedCount = items.filter((i) => i.status === 'completed').length;
       const allCompleted = items.length > 0 && completedCount === items.length;
       const hasStartedOrPartial = isPrinting || completedCount > 0;
@@ -228,7 +233,6 @@ document.addEventListener('DOMContentLoaded', function () {
         const stillInServer = serverOrders.some((o) => o.id === orderId);
 
         if (!stillInServer) {
-          // All items of this order are now completed: show green border briefly, then hide
           const localOrder = orders.find((o) => o.id === orderId);
           if (localOrder && Array.isArray(localOrder.items)) {
             localOrder.items.forEach((it) => {
