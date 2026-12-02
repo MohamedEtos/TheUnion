@@ -43,6 +43,135 @@
     } catch (e) {}
   }
 
+  var DEFAULT_PRIMARY_COLOR = '#7367f0';
+
+  function hexToRgb(hex) {
+    var clean = String(hex || '').replace('#', '');
+    if (clean.length === 3) {
+      clean = clean[0] + clean[0] + clean[1] + clean[1] + clean[2] + clean[2];
+    }
+    var num = parseInt(clean, 16);
+    if (Number.isNaN(num)) return { r: 115, g: 103, b: 240 };
+    return {
+      r: (num >> 16) & 255,
+      g: (num >> 8) & 255,
+      b: num & 255,
+    };
+  }
+
+  function darkenHex(hex, amount) {
+    var rgb = hexToRgb(hex);
+    var r = Math.max(0, Math.round(rgb.r * (1 - amount)));
+    var g = Math.max(0, Math.round(rgb.g * (1 - amount)));
+    var b = Math.max(0, Math.round(rgb.b * (1 - amount)));
+    return '#' + [r, g, b].map(function (c) { return c.toString(16).padStart(2, '0'); }).join('');
+  }
+
+  function applyPrimaryColor(hex) {
+    var normalized = /^#[0-9a-f]{6}$/i.test(String(hex || '')) ? String(hex).toLowerCase() : DEFAULT_PRIMARY_COLOR;
+    var existingStyle = document.getElementById('customizer-primary-style');
+
+    $('#customizer-primary-colors .color-box').removeClass('selected');
+    $('#customizer-primary-colors .color-box[data-primary-color="' + normalized + '"]').addClass('selected');
+    $('#customizer-primary-picker').val(normalized);
+
+    if (normalized === DEFAULT_PRIMARY_COLOR) {
+      if (existingStyle) existingStyle.remove();
+      return;
+    }
+
+    var rgb = hexToRgb(normalized);
+    var rgbStr = rgb.r + ', ' + rgb.g + ', ' + rgb.b;
+    var darker = darkenHex(normalized, 0.12);
+
+    var css = `
+      :root {
+        --bs-primary: ${normalized};
+        --bs-primary-rgb: ${rgbStr};
+        --bs-link-color: ${normalized};
+        --bs-link-hover-color: ${darker};
+      }
+      .text-primary, a.text-primary:hover, a.text-primary:focus { color: ${normalized} !important; }
+      .bg-primary { background-color: ${normalized} !important; }
+      .border-primary { border-color: ${normalized} !important; }
+      .bg-light-primary, .badge-light-primary {
+        background-color: rgba(${rgbStr}, 0.12) !important;
+        color: ${normalized} !important;
+      }
+      .btn-primary {
+        background-color: ${normalized} !important;
+        border-color: ${normalized} !important;
+        color: #fff !important;
+      }
+      .btn-primary:hover, .btn-primary:focus, .btn-primary:active {
+        background-color: ${darker} !important;
+        border-color: ${darker} !important;
+        box-shadow: 0 8px 25px -8px ${normalized} !important;
+      }
+      .btn-outline-primary {
+        border-color: ${normalized} !important;
+        color: ${normalized} !important;
+      }
+      .btn-outline-primary:hover, .btn-outline-primary:focus, .btn-outline-primary:active {
+        background-color: rgba(${rgbStr}, 0.08) !important;
+        color: ${normalized} !important;
+      }
+      .form-check-input:checked {
+        background-color: ${normalized} !important;
+        border-color: ${normalized} !important;
+      }
+      .form-control:focus, .form-select:focus {
+        border-color: ${normalized} !important;
+      }
+      .main-menu.menu-light .navigation > li.active > a,
+      .main-menu.menu-dark .navigation > li.active > a {
+        background: linear-gradient(118deg, ${normalized}, rgba(${rgbStr}, 0.7)) !important;
+        box-shadow: 0 0 10px 1px rgba(${rgbStr}, 0.7) !important;
+      }
+      .horizontal-menu .header-navbar.navbar-horizontal ul#main-menu-navigation > li.active > a {
+        background: linear-gradient(118deg, ${normalized}, rgba(${rgbStr}, 0.7)) !important;
+        box-shadow: 0 0 6px 1px rgba(${rgbStr}, 0.6) !important;
+      }
+      .customizer .customizer-toggle { background: ${normalized} !important; }
+      .page-item.active .page-link {
+        background-color: ${normalized} !important;
+        border-color: ${normalized} !important;
+      }
+      .progress-bar { background-color: ${normalized} !important; }
+      .nav-pills .nav-link.active {
+        background-color: ${normalized} !important;
+        border-color: ${normalized} !important;
+      }
+      #print-admin-section .admin-item-done {
+        background-color: rgba(${rgbStr}, 0.07) !important;
+      }
+    `;
+
+    if (!existingStyle) {
+      existingStyle = document.createElement('style');
+      existingStyle.id = 'customizer-primary-style';
+      document.head.appendChild(existingStyle);
+    }
+    existingStyle.textContent = css;
+  }
+
+  $('#customizer-primary-colors').on('click', '.color-box', function () {
+    var color = $(this).data('primary-color');
+    applyPrimaryColor(color);
+    saveSiteSetting('primaryColor', color);
+  });
+
+  $('#customizer-primary-picker').on('input change', function () {
+    var color = $(this).val();
+    applyPrimaryColor(color);
+    saveSiteSetting('primaryColor', color);
+  });
+
+  $('#reset-primary-color').on('click', function () {
+    applyPrimaryColor(DEFAULT_PRIMARY_COLOR);
+    saveSiteSetting('primaryColor', DEFAULT_PRIMARY_COLOR);
+  });
+
   // Customizer toggle & close button click events  [Remove customizer code from production]
   $('.customizer-toggle').on('click', function (e) {
     e.preventDefault();
@@ -265,6 +394,10 @@
   // Apply saved site settings on page load
   (function applySavedSettings() {
     var saved = loadSiteSettings();
+
+    if (saved.primaryColor) {
+      applyPrimaryColor(saved.primaryColor);
+    }
 
     if (saved.skin !== undefined) {
       var $skinRadio = $(".layout-name[data-layout='" + saved.skin + "']");

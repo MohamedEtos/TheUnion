@@ -46,6 +46,26 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  async function withButtonLoader(btn, asyncFn, loadingText = null) {
+    if (!btn || btn.disabled) return;
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = !loadingText
+      ? '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
+      : `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span class="ms-25 align-middle">${loadingText}</span>`;
+    try {
+      return await asyncFn();
+    } finally {
+      if (document.body.contains(btn)) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        if (window.feather) {
+          window.feather.replace();
+        }
+      }
+    }
+  }
+
   async function apiRequest(url, method = 'GET', body = null) {
     let targetUrl = url;
     const options = {
@@ -207,15 +227,39 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  els.refreshOrdersBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest(ROUTES.ordersList);
-      orders = data.orders || [];
-      renderOrders();
-    } catch (e) {}
-  });
+  let isRefreshing = false;
 
-  els.ordersContainer.addEventListener('click', async (e) => {
+  async function refreshOrders(silent = false) {
+    if (isRefreshing) return;
+    if (silent && document.hidden) return;
+    if (silent && document.activeElement && document.activeElement.classList.contains('item-quantity-input')) {
+      return;
+    }
+
+    isRefreshing = true;
+    const run = async () => {
+      try {
+        const data = await apiRequest(ROUTES.ordersList);
+        orders = data.orders || [];
+        renderOrders();
+      } catch (e) {}
+    };
+
+    try {
+      if (silent) {
+        await run();
+      } else {
+        await withButtonLoader(els.refreshOrdersBtn, run, 'جاري التحديث...');
+      }
+    } finally {
+      isRefreshing = false;
+    }
+  }
+
+  els.refreshOrdersBtn.addEventListener('click', () => refreshOrders(false));
+  setInterval(() => refreshOrders(true), 3000);
+
+  els.ordersContainer.addEventListener('click', (e) => {
     const thumb = e.target.closest('.print-thumb');
     if (thumb) {
       openImageModal(thumb.dataset.fullUrl, thumb.dataset.title);
@@ -227,60 +271,63 @@ document.addEventListener('DOMContentLoaded', function () {
       const itemId = parseInt(toggleStatusBtn.dataset.itemId, 10);
       const orderId = parseInt(toggleStatusBtn.dataset.orderId, 10);
 
-      try {
-        const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-status`, 'POST');
-        const serverOrders = data.orders || [];
-        const stillInServer = serverOrders.some((o) => o.id === orderId);
+      withButtonLoader(toggleStatusBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-status`, 'POST');
+          const serverOrders = data.orders || [];
+          const stillInServer = serverOrders.some((o) => o.id === orderId);
 
-        if (!stillInServer) {
-          const localOrder = orders.find((o) => o.id === orderId);
-          if (localOrder && Array.isArray(localOrder.items)) {
-            localOrder.items.forEach((it) => {
-              if (it.id === itemId) it.status = 'completed';
-            });
-          }
-          renderOrders();
-          const cardEl = els.ordersContainer.querySelector(`.machine-order-card[data-order-id="${orderId}"]`);
-          if (cardEl) {
-            setTimeout(() => {
-              cardEl.style.opacity = '0';
+          if (!stillInServer) {
+            const localOrder = orders.find((o) => o.id === orderId);
+            if (localOrder && Array.isArray(localOrder.items)) {
+              localOrder.items.forEach((it) => {
+                if (it.id === itemId) it.status = 'completed';
+              });
+            }
+            renderOrders();
+            const cardEl = els.ordersContainer.querySelector(`.machine-order-card[data-order-id="${orderId}"]`);
+            if (cardEl) {
               setTimeout(() => {
-                orders = serverOrders;
-                renderOrders();
-              }, 350);
-            }, 900);
-            return;
+                cardEl.style.opacity = '0';
+                setTimeout(() => {
+                  orders = serverOrders;
+                  renderOrders();
+                }, 350);
+              }, 900);
+              return;
+            }
           }
-        }
 
-        orders = serverOrders;
-        renderOrders();
-      } catch (err) {}
+          orders = serverOrders;
+          renderOrders();
+        } catch (err) {}
+      }, 'جاري الحفظ...');
       return;
     }
 
     const togglePressBtn = e.target.closest('.toggle-item-press-btn');
     if (togglePressBtn) {
       const itemId = parseInt(togglePressBtn.dataset.itemId, 10);
-      togglePressBtn.disabled = true;
-      try {
-        const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-press`, 'POST');
-        orders = data.orders || [];
-        renderOrders();
-      } catch (err) {
-        togglePressBtn.disabled = false;
-      }
+      withButtonLoader(togglePressBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-press`, 'POST');
+          orders = data.orders || [];
+          renderOrders();
+        } catch (err) {}
+      });
       return;
     }
 
     const startBtn = e.target.closest('.start-printing-btn');
     if (startBtn) {
       const orderId = startBtn.dataset.orderId;
-      try {
-        const data = await apiRequest(`${ROUTES.ordersBase}/${orderId}/start`, 'POST');
-        orders = data.orders || [];
-        renderOrders();
-      } catch (err) {}
+      withButtonLoader(startBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.ordersBase}/${orderId}/start`, 'POST');
+          orders = data.orders || [];
+          renderOrders();
+        } catch (err) {}
+      }, 'جاري البدء...');
     }
   });
 

@@ -1,6 +1,6 @@
 @extends('layouts/contentLayoutMaster')
 
-@section('title', 'متابعة الأوردرات - الأدمن')
+@section('title', 'متابعة الأوردرات  ')
 
 @section('page-style')
   @vite('resources/css/pages/print-machines.css')

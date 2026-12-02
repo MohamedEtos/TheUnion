@@ -1,7 +1,7 @@
 {
   "menu": [
     {
-      "name": "Dashboards",
+      "name": "الرئيسية",
       "badge": "2",
       "badgeClass": "badge badge-light-warning rounded-pill ms-auto me-1",
       "icon": "home",
@@ -28,26 +28,26 @@
     },
     {
       "url": "print-calculator",
-      "name": "حاسبة الطباعة",
-      "icon": "printer",
+      "name": "تسجيل اوردر",
+      "icon": "cpu",
       "slug": "print-calculator"
     },
     {
       "url": "print-machines",
       "name": "قسم DTF",
-      "icon": "cpu",
+      "icon": "printer",
       "slug": "print-machines"
     },
     {
       "url": "lazer-machines",
-      "name": "قسم الليزر (Lazer)",
-      "icon": "layers",
+      "name": "قسم الليزر ",
+      "icon": "zap",
       "slug": "lazer-machines"
     },
     {
       "url": "press-machines",
       "name": "قسم الكبس",
-      "icon": "zap",
+      "icon": "layers",
       "slug": "press-machines"
     },
     {

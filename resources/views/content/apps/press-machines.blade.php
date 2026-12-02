@@ -20,7 +20,7 @@
           قسم DTF
         </a>
         <a href="{{ route('lazer-machines') }}" class="btn btn-sm btn-outline-secondary">
-          قسم الليزر (Lazer)
+          قسم الليزر 
         </a>
         <a href="{{ route('press-machines') }}" class="btn btn-sm btn-primary">
           قسم الكبس

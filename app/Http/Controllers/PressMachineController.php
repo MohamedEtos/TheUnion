@@ -33,6 +33,17 @@ class PressMachineController extends Controller
 
     public function startPressing(PrintInvoice $invoice): JsonResponse
     {
+        $hasUnprintedItems = $invoice->items()
+            ->where('press_cost', '>', 0)
+            ->where('status', '!=', 'completed')
+            ->exists();
+
+        if ($hasUnprintedItems) {
+            return response()->json([
+                'message' => 'يجب انتهاء مراحل الطباعة أولاً قبل بدء الكبس.',
+            ], 422);
+        }
+
         DB::transaction(function () use ($invoice) {
             $invoice->items()
                 ->where('press_cost', '>', 0)
@@ -54,6 +65,12 @@ class PressMachineController extends Controller
 
     public function toggleItemPressStatus(PrintInvoiceItem $item): JsonResponse
     {
+        if ($item->press_status !== 'completed' && $item->status !== 'completed') {
+            return response()->json([
+                'message' => 'يجب انتهاء الطباعة أولاً قبل تأكيد الكبس.',
+            ], 422);
+        }
+
         DB::transaction(function () use ($item) {
             $nextStatus = $item->press_status === 'completed' ? 'pending' : 'completed';
             $item->update(['press_status' => $nextStatus]);

@@ -79,6 +79,27 @@ document.addEventListener('DOMContentLoaded', function () {
     els.ajaxErrorAlert.classList.remove('d-none');
   }
 
+  async function withButtonLoader(btn, asyncFn, loadingText = null) {
+    if (!btn || btn.disabled) return;
+    const originalHtml = btn.innerHTML;
+    const isIconOnly = btn.classList.contains('btn-icon');
+    btn.disabled = true;
+    btn.innerHTML = isIconOnly || !loadingText
+      ? '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
+      : `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span class="ms-25 align-middle">${loadingText}</span>`;
+    try {
+      return await asyncFn();
+    } finally {
+      if (document.body.contains(btn)) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        if (window.feather) {
+          window.feather.replace();
+        }
+      }
+    }
+  }
+
   async function apiRequest(url, method = 'GET', body = null) {
     showError(null);
     const isFormData = body instanceof FormData;
@@ -470,25 +491,27 @@ document.addEventListener('DOMContentLoaded', function () {
     els.newPrintTypePrice.value = '';
   });
 
-  els.saveNewPrintTypeBtn.addEventListener('click', async () => {
+  els.saveNewPrintTypeBtn.addEventListener('click', () => {
     const name = els.newPrintTypeName.value.trim();
     const price = num(els.newPrintTypePrice, 200);
     if (!name) return;
 
-    try {
-      const currentSettings = getCurrentMaterialSettingsPayload();
-      const data = await apiRequest(ROUTES.materialsStore, 'POST', {
-        ...currentSettings,
-        name,
-        meter_price: price,
-      });
-      state.materials = data.materials;
-      renderPrintTypeSelect(data.material.name);
-      els.newPrintTypeBox.classList.add('d-none');
-      els.newPrintTypeName.value = '';
-      els.newPrintTypePrice.value = '';
-      compute();
-    } catch (e) {}
+    withButtonLoader(els.saveNewPrintTypeBtn, async () => {
+      try {
+        const currentSettings = getCurrentMaterialSettingsPayload();
+        const data = await apiRequest(ROUTES.materialsStore, 'POST', {
+          ...currentSettings,
+          name,
+          meter_price: price,
+        });
+        state.materials = data.materials;
+        renderPrintTypeSelect(data.material.name);
+        els.newPrintTypeBox.classList.add('d-none');
+        els.newPrintTypeName.value = '';
+        els.newPrintTypePrice.value = '';
+        compute();
+      } catch (e) {}
+    }, 'جاري الحفظ...');
   });
 
   document.querySelectorAll('.calc-input').forEach((input) => {
@@ -678,18 +701,20 @@ document.addEventListener('DOMContentLoaded', function () {
       formData.append('image', compressedImageFile, compressedImageFile.name);
     }
 
-    try {
-      const data = await apiRequest(ROUTES.draftItemsStore, 'POST', formData);
-      if (pieceDropzone) {
-        pieceDropzone.removeAllFiles(true);
-      }
-      compressedImageFile = null;
-      if (els.imageCompressionBadge) {
-        els.imageCompressionBadge.classList.add('d-none');
-        els.imageCompressionBadge.textContent = '';
-      }
-      applyState(data, true);
-    } catch (e) {}
+    withButtonLoader(els.addToListBtn, async () => {
+      try {
+        const data = await apiRequest(ROUTES.draftItemsStore, 'POST', formData);
+        if (pieceDropzone) {
+          pieceDropzone.removeAllFiles(true);
+        }
+        compressedImageFile = null;
+        if (els.imageCompressionBadge) {
+          els.imageCompressionBadge.classList.add('d-none');
+          els.imageCompressionBadge.textContent = '';
+        }
+        applyState(data, true);
+      } catch (e) {}
+    }, 'جاري الإضافة...');
   });
 
   els.resetCalcBtn.addEventListener('click', () => {
@@ -699,51 +724,61 @@ document.addEventListener('DOMContentLoaded', function () {
     compute();
   });
 
-  els.clearTableBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest(ROUTES.draftItemsClear, 'DELETE');
-      applyState(data, false);
-    } catch (e) {}
+  els.clearTableBtn.addEventListener('click', () => {
+    withButtonLoader(els.clearTableBtn, async () => {
+      try {
+        const data = await apiRequest(ROUTES.draftItemsClear, 'DELETE');
+        applyState(data, false);
+      } catch (e) {}
+    }, 'جاري المسح...');
   });
 
-  els.calcHistoryBody.addEventListener('click', async (e) => {
+  els.calcHistoryBody.addEventListener('click', (e) => {
     const btn = e.target.closest('.remove-row-btn');
     if (!btn) return;
     const itemId = btn.dataset.itemId;
-    try {
-      const data = await apiRequest(`${ROUTES.draftItemsDeleteBase}/${itemId}`, 'DELETE');
-      applyState(data, false);
-    } catch (e) {}
+    withButtonLoader(btn, async () => {
+      try {
+        const data = await apiRequest(`${ROUTES.draftItemsDeleteBase}/${itemId}`, 'DELETE');
+        applyState(data, false);
+      } catch (e) {}
+    });
   });
 
-  els.newOperationBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest(ROUTES.draftFinalize, 'POST', {
-        operation_number: Math.max(parseInt(els.operationNumber.value, 10) || 1, 1),
-        customer_name: els.customerName.value.trim() || null,
-        model_code: els.modelCode.value.trim() || null,
-      });
-      applyState(data, true);
-    } catch (e) {}
+  els.newOperationBtn.addEventListener('click', () => {
+    withButtonLoader(els.newOperationBtn, async () => {
+      try {
+        const data = await apiRequest(ROUTES.draftFinalize, 'POST', {
+          operation_number: Math.max(parseInt(els.operationNumber.value, 10) || 1, 1),
+          customer_name: els.customerName.value.trim() || null,
+          model_code: els.modelCode.value.trim() || null,
+        });
+        applyState(data, true);
+      } catch (e) {}
+    }, 'جاري الحفظ...');
   });
 
-  els.clearOperationsBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest(ROUTES.invoicesClear, 'DELETE');
-      openInvoiceIds.clear();
-      applyState(data, false);
-    } catch (e) {}
+  els.clearOperationsBtn.addEventListener('click', () => {
+    withButtonLoader(els.clearOperationsBtn, async () => {
+      try {
+        const data = await apiRequest(ROUTES.invoicesClear, 'DELETE');
+        openInvoiceIds.clear();
+        applyState(data, false);
+      } catch (e) {}
+    }, 'جاري المسح...');
   });
 
-  els.savedOperationsBody.addEventListener('click', async (e) => {
+  els.savedOperationsBody.addEventListener('click', (e) => {
     const sendBtn = e.target.closest('.send-to-print-btn');
     if (sendBtn) {
       const invoiceId = parseInt(sendBtn.dataset.invoiceId, 10);
       openInvoiceIds.delete(invoiceId);
-      try {
-        const data = await apiRequest(`${ROUTES.invoicesDeleteBase}/${invoiceId}/send-to-print`, 'POST');
-        applyState(data, false);
-      } catch (err) {}
+      withButtonLoader(sendBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.invoicesDeleteBase}/${invoiceId}/send-to-print`, 'POST');
+          applyState(data, false);
+        } catch (err) {}
+      }, 'جاري الإرسال...');
       return;
     }
 
@@ -752,10 +787,12 @@ document.addEventListener('DOMContentLoaded', function () {
       const invoiceId = parseInt(itemDeleteBtn.dataset.invoiceId, 10);
       const itemId = itemDeleteBtn.dataset.itemId;
       openInvoiceIds.add(invoiceId);
-      try {
-        const data = await apiRequest(`${ROUTES.draftItemsDeleteBase}/${itemId}`, 'DELETE');
-        applyState(data, false);
-      } catch (err) {}
+      withButtonLoader(itemDeleteBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.draftItemsDeleteBase}/${itemId}`, 'DELETE');
+          applyState(data, false);
+        } catch (err) {}
+      });
       return;
     }
 
@@ -763,10 +800,12 @@ document.addEventListener('DOMContentLoaded', function () {
     if (deleteOpBtn) {
       const invoiceId = parseInt(deleteOpBtn.dataset.invoiceId, 10);
       openInvoiceIds.delete(invoiceId);
-      try {
-        const data = await apiRequest(`${ROUTES.invoicesDeleteBase}/${invoiceId}`, 'DELETE');
-        applyState(data, false);
-      } catch (err) {}
+      withButtonLoader(deleteOpBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.invoicesDeleteBase}/${invoiceId}`, 'DELETE');
+          applyState(data, false);
+        } catch (err) {}
+      });
       return;
     }
 

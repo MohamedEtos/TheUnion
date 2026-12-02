@@ -41,6 +41,26 @@
 
     <hr />
 
+    <!-- Primary Color -->
+    <div class="customizer-primary-color px-2">
+      <div class="d-flex justify-content-between align-items-center mb-50">
+        <p class="fw-bold mb-0">Primary Color</p>
+        <button type="button" id="reset-primary-color" class="btn btn-sm btn-outline-secondary py-25 px-50">Reset</button>
+      </div>
+      <div class="d-flex align-items-center flex-wrap gap-50" id="customizer-primary-colors">
+        <span class="color-box border selected" data-primary-color="#7367f0" style="background-color: #7367f0;" title="Default (#7367f0)"></span>
+        <span class="color-box border" data-primary-color="#10a2d5" style="background-color: #10a2d5;" title="Blue (#10a2d5)"></span>
+        <span class="color-box border" data-primary-color="#e31e24" style="background-color: #e31e24;" title="Red (#e31e24)"></span>
+        <span class="color-box border" data-primary-color="#28c76f" style="background-color: #28c76f;" title="Green (#28c76f)"></span>
+        <span class="color-box border" data-primary-color="#ff9f43" style="background-color: #ff9f43;" title="Orange (#ff9f43)"></span>
+        <span class="color-box border" data-primary-color="#00cfe8" style="background-color: #00cfe8;" title="Cyan (#00cfe8)"></span>
+        <span class="color-box border" data-primary-color="#4b4b4b" style="background-color: #4b4b4b;" title="Dark (#4b4b4b)"></span>
+        <input type="color" id="customizer-primary-picker" class="form-control form-control-color p-0" value="#7367f0" style="width: 30px; height: 24px; cursor: pointer;" title="Custom Color" />
+      </div>
+    </div>
+
+    <hr />
+
     <!-- Menu -->
     <div class="customizer-menu px-2">
       <div id="customizer-menu-collapsible" class="d-flex">

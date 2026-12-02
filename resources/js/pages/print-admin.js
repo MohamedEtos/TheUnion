@@ -394,17 +394,58 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  els.refreshBtn.addEventListener('click', async () => {
+  async function withButtonLoader(btn, asyncFn, loadingText = null) {
+    if (!btn || btn.disabled) return;
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = !loadingText
+      ? '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
+      : `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span class="ms-25 align-middle">${loadingText}</span>`;
     try {
-      const res = await fetch(cfg.routes.ordersList, {
-        headers: { Accept: 'application/json' },
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      orders = data.orders || [];
-      renderOrders();
-    } catch (err) {}
-  });
+      return await asyncFn();
+    } finally {
+      if (document.body.contains(btn)) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        if (window.feather) {
+          window.feather.replace();
+        }
+      }
+    }
+  }
+
+  let isRefreshing = false;
+
+  async function refreshOrders(silent = false) {
+    if (isRefreshing) return;
+    if (silent && document.hidden) return;
+
+    isRefreshing = true;
+    const run = async () => {
+      try {
+        const res = await fetch(cfg.routes.ordersList, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        orders = data.orders || [];
+        renderOrders();
+      } catch (err) {}
+    };
+
+    try {
+      if (silent) {
+        await run();
+      } else {
+        await withButtonLoader(els.refreshBtn, run, 'جاري التحديث...');
+      }
+    } finally {
+      isRefreshing = false;
+    }
+  }
+
+  els.refreshBtn.addEventListener('click', () => refreshOrders(false));
+  setInterval(() => refreshOrders(true), 3000);
 
   els.ordersContainer.addEventListener('click', (e) => {
     const thumb = e.target.closest('.print-thumb');

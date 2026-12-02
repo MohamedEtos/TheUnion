@@ -45,6 +45,26 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  async function withButtonLoader(btn, asyncFn, loadingText = null) {
+    if (!btn || btn.disabled) return;
+    const originalHtml = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = !loadingText
+      ? '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>'
+      : `<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span><span class="ms-25 align-middle">${loadingText}</span>`;
+    try {
+      return await asyncFn();
+    } finally {
+      if (document.body.contains(btn)) {
+        btn.disabled = false;
+        btn.innerHTML = originalHtml;
+        if (window.feather) {
+          window.feather.replace();
+        }
+      }
+    }
+  }
+
   async function apiRequest(url, method = 'GET', body = null) {
     const options = {
       method,
@@ -100,6 +120,7 @@ document.addEventListener('DOMContentLoaded', function () {
       const items = Array.isArray(order.items) ? order.items : [];
       const customerName = order.customer ? order.customer.name : '-';
       const isPressing = items.some((i) => i.press_status === 'pressing');
+      const allPrintCompleted = items.length > 0 && items.every((i) => i.status === 'completed');
       const completedCount = items.filter((i) => i.press_status === 'completed').length;
       const allCompleted = items.length > 0 && completedCount === items.length;
       const hasStartedOrPartial = isPressing || completedCount > 0;
@@ -130,9 +151,10 @@ document.addEventListener('DOMContentLoaded', function () {
             printStatusBadge = '<span class="badge badge-light-info">جاري الطباعة</span>';
           }
 
+          const isPrintCompleted = item.status === 'completed';
           const pressBtn = isCompleted
             ? `<button type="button" class="btn btn-sm btn-success toggle-press-status-btn" data-order-id="${order.id}" data-item-id="${item.id}">✓ تم الكبس</button>`
-            : `<button type="button" class="btn btn-sm btn-outline-success toggle-press-status-btn" data-order-id="${order.id}" data-item-id="${item.id}">انتهى الكبس</button>`;
+            : `<button type="button" class="btn btn-sm btn-outline-success toggle-press-status-btn" data-order-id="${order.id}" data-item-id="${item.id}" ${isPrintCompleted ? '' : 'disabled title="يجب انتهاء الطباعة أولاً"'}>انتهى الكبس</button>`;
 
           return `
             <tr class="${isCompleted ? 'item-completed' : ''}">
@@ -176,7 +198,12 @@ document.addEventListener('DOMContentLoaded', function () {
           </div>
           <div class="d-flex flex-wrap align-items-center gap-50">
             ${!isPressing ? `
-              <button type="button" class="btn btn-sm btn-primary start-pressing-btn" data-order-id="${order.id}">
+              <button
+                type="button"
+                class="btn btn-sm btn-primary start-pressing-btn"
+                data-order-id="${order.id}"
+                ${allPrintCompleted ? '' : 'disabled title="يجب انتهاء مراحل الطباعة أولاً"'}
+              >
                 بدء الكبس
               </button>
             ` : ''}
@@ -204,15 +231,39 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  els.refreshOrdersBtn.addEventListener('click', async () => {
-    try {
-      const data = await apiRequest(ROUTES.ordersList);
-      orders = data.orders || [];
-      renderOrders();
-    } catch (e) {}
-  });
+  let isRefreshing = false;
 
-  els.ordersContainer.addEventListener('click', async (e) => {
+  async function refreshOrders(silent = false) {
+    if (isRefreshing) return;
+    if (silent && document.hidden) return;
+    if (silent && document.activeElement && document.activeElement.classList.contains('item-quantity-input')) {
+      return;
+    }
+
+    isRefreshing = true;
+    const run = async () => {
+      try {
+        const data = await apiRequest(ROUTES.ordersList);
+        orders = data.orders || [];
+        renderOrders();
+      } catch (e) {}
+    };
+
+    try {
+      if (silent) {
+        await run();
+      } else {
+        await withButtonLoader(els.refreshOrdersBtn, run, 'جاري التحديث...');
+      }
+    } finally {
+      isRefreshing = false;
+    }
+  }
+
+  els.refreshOrdersBtn.addEventListener('click', () => refreshOrders(false));
+  setInterval(() => refreshOrders(true), 3000);
+
+  els.ordersContainer.addEventListener('click', (e) => {
     const thumb = e.target.closest('.print-thumb');
     if (thumb) {
       openImageModal(thumb.dataset.fullUrl, thumb.dataset.title);
@@ -224,46 +275,50 @@ document.addEventListener('DOMContentLoaded', function () {
       const itemId = parseInt(togglePressStatusBtn.dataset.itemId, 10);
       const orderId = parseInt(togglePressStatusBtn.dataset.orderId, 10);
 
-      try {
-        const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-press-status`, 'POST');
-        const serverOrders = data.orders || [];
-        const stillInServer = serverOrders.some((o) => o.id === orderId);
+      withButtonLoader(togglePressStatusBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.itemsBase}/${itemId}/toggle-press-status`, 'POST');
+          const serverOrders = data.orders || [];
+          const stillInServer = serverOrders.some((o) => o.id === orderId);
 
-        if (!stillInServer) {
-          const localOrder = orders.find((o) => o.id === orderId);
-          if (localOrder && Array.isArray(localOrder.items)) {
-            localOrder.items.forEach((it) => {
-              if (it.id === itemId) it.press_status = 'completed';
-            });
-          }
-          renderOrders();
-          const cardEl = els.ordersContainer.querySelector(`.machine-order-card[data-order-id="${orderId}"]`);
-          if (cardEl) {
-            setTimeout(() => {
-              cardEl.style.opacity = '0';
+          if (!stillInServer) {
+            const localOrder = orders.find((o) => o.id === orderId);
+            if (localOrder && Array.isArray(localOrder.items)) {
+              localOrder.items.forEach((it) => {
+                if (it.id === itemId) it.press_status = 'completed';
+              });
+            }
+            renderOrders();
+            const cardEl = els.ordersContainer.querySelector(`.machine-order-card[data-order-id="${orderId}"]`);
+            if (cardEl) {
               setTimeout(() => {
-                orders = serverOrders;
-                renderOrders();
-              }, 350);
-            }, 900);
-            return;
+                cardEl.style.opacity = '0';
+                setTimeout(() => {
+                  orders = serverOrders;
+                  renderOrders();
+                }, 350);
+              }, 900);
+              return;
+            }
           }
-        }
 
-        orders = serverOrders;
-        renderOrders();
-      } catch (err) {}
+          orders = serverOrders;
+          renderOrders();
+        } catch (err) {}
+      }, 'جاري الحفظ...');
       return;
     }
 
     const startBtn = e.target.closest('.start-pressing-btn');
     if (startBtn) {
       const orderId = startBtn.dataset.orderId;
-      try {
-        const data = await apiRequest(`${ROUTES.ordersBase}/${orderId}/start`, 'POST');
-        orders = data.orders || [];
-        renderOrders();
-      } catch (err) {}
+      withButtonLoader(startBtn, async () => {
+        try {
+          const data = await apiRequest(`${ROUTES.ordersBase}/${orderId}/start`, 'POST');
+          orders = data.orders || [];
+          renderOrders();
+        } catch (err) {}
+      }, 'جاري البدء...');
     }
   });
 
