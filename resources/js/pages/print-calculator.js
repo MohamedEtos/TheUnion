@@ -29,6 +29,7 @@ document.addEventListener('DOMContentLoaded', function () {
     pieceLength: document.getElementById('pieceLength'),
     pieceWidth: document.getElementById('pieceWidth'),
     quantity: document.getElementById('quantity'),
+    pieceNotes: document.getElementById('pieceNotes'),
     pieceImageDropzone: document.getElementById('pieceImageDropzone'),
     imageCompressionBadge: document.getElementById('imageCompressionBadge'),
     enablePress: document.getElementById('enablePress'),
@@ -314,6 +315,7 @@ document.addEventListener('DOMContentLoaded', function () {
         <td>${fmt(item.press_cost)} ج.م</td>
         <td class="fw-bolder">${fmt(item.unit_total)} ج.م</td>
         <td class="fw-bolder text-primary">${fmt(item.grand_total)} ج.م</td>
+        <td class="small text-muted">${item.notes ? escapeHtml(item.notes) : '-'}</td>
         <td>
           <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-row-btn" data-item-id="${item.id}">
             ×
@@ -385,6 +387,7 @@ document.addEventListener('DOMContentLoaded', function () {
             <td>${fmt(item.press_cost)} ج.م</td>
             <td class="fw-bolder">${fmt(item.unit_total)} ج.م</td>
             <td class="fw-bolder text-primary">${fmt(item.grand_total)} ج.م</td>
+            <td class="small text-muted">${item.notes ? escapeHtml(item.notes) : '-'}</td>
             <td>
               <button type="button" class="btn btn-sm btn-icon btn-outline-danger remove-op-item-btn" data-invoice-id="${inv.id}" data-item-id="${item.id}">
                 ×
@@ -409,13 +412,14 @@ document.addEventListener('DOMContentLoaded', function () {
                 <th>الكبس</th>
                 <th>سعر القطعة</th>
                 <th>الإجمالي</th>
+                <th>ملاحظات</th>
                 <th>حذف</th>
               </tr>
             </thead>
             <tbody>${rowsHtml}</tbody>
             <tfoot>
               <tr class="table-light fw-bolder">
-                <td colspan="8" class="text-end">إجمالي الجدول الكلي:</td>
+                <td colspan="9" class="text-end">إجمالي الجدول الكلي:</td>
                 <td colspan="2" class="text-primary fs-5">${fmt(inv.total)} ج.م</td>
               </tr>
             </tfoot>
@@ -697,6 +701,9 @@ document.addEventListener('DOMContentLoaded', function () {
     if (els.modelCode.value.trim()) {
       formData.append('model_code', els.modelCode.value.trim());
     }
+    if (els.pieceNotes && els.pieceNotes.value.trim()) {
+      formData.append('notes', els.pieceNotes.value.trim());
+    }
     if (compressedImageFile) {
       formData.append('image', compressedImageFile, compressedImageFile.name);
     }
@@ -708,6 +715,9 @@ document.addEventListener('DOMContentLoaded', function () {
           pieceDropzone.removeAllFiles(true);
         }
         compressedImageFile = null;
+        if (els.pieceNotes) {
+          els.pieceNotes.value = '';
+        }
         if (els.imageCompressionBadge) {
           els.imageCompressionBadge.classList.add('d-none');
           els.imageCompressionBadge.textContent = '';
@@ -721,6 +731,7 @@ document.addEventListener('DOMContentLoaded', function () {
     els.pieceLength.value = '';
     els.pieceWidth.value = '';
     els.quantity.value = 1;
+    if (els.pieceNotes) els.pieceNotes.value = '';
     compute();
   });
 

@@ -109,7 +109,7 @@
               <div class="col-md-4 col-6">
                 <label class="form-label" for="pieceLength">الطول (سم)</label>
                 <div class="input-group">
-                  <input type="number" step="0.1" min="0" id="pieceLength" class="form-control calc-input" placeholder="مثال: 25" value="20" />
+                  <input type="number" step="0.1" min="0" id="pieceLength" class="form-control calc-input" placeholder="مثال: 25" value="" />
                   <span class="input-group-text">سم</span>
                 </div>
               </div>
@@ -117,7 +117,7 @@
               <div class="col-md-4 col-6">
                 <label class="form-label" for="pieceWidth">العرض (سم)</label>
                 <div class="input-group">
-                  <input type="number" step="0.1" min="0" id="pieceWidth" class="form-control calc-input" placeholder="مثال: 15" value="15" />
+                  <input type="number" step="0.1" min="0" id="pieceWidth" class="form-control calc-input" placeholder="مثال: 15" value="" />
                   <span class="input-group-text">سم</span>
                 </div>
               </div>
@@ -128,6 +128,11 @@
                   <input type="number" step="1" min="1" id="quantity" class="form-control calc-input" value="1" />
                   <span class="input-group-text">قطعة</span>
                 </div>
+              </div>
+
+              <div class="col-12">
+                <label class="form-label" for="pieceNotes">ملاحظات (اختياري)</label>
+                <textarea id="pieceNotes" class="form-control" rows="2" placeholder="أدخل أي ملاحظات خاصة بالطباعة أو التنفيذ..."></textarea>
               </div>
 
               <div class="col-12 mt-1">
@@ -298,19 +303,20 @@
                 <th>الكبس</th>
                 <th>سعر القطعة</th>
                 <th>الإجمالي</th>
+                <th>ملاحظات</th>
                 <th>حذف</th>
               </tr>
             </thead>
             <tbody id="calcHistoryBody">
               <tr id="emptyHistoryRow">
-                <td colspan="12" class="text-center text-muted py-2">
+                <td colspan="13" class="text-center text-muted py-2">
                   لا توجد عناصر مضافة بعد — اضغط على "إضافة للجدول" لتجميع أكثر من مقاس أو نوع طباعة.
                 </td>
               </tr>
             </tbody>
             <tfoot id="calcHistoryFoot" class="d-none">
               <tr class="table-light fw-bolder">
-                <td colspan="10" class="text-end">إجمالي الجدول الكلي:</td>
+                <td colspan="11" class="text-end">إجمالي الجدول الكلي:</td>
                 <td colspan="2" id="tableTotalSum" class="text-primary fs-5">0.00 ج.م</td>
               </tr>
             </tfoot>

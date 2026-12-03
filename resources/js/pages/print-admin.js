@@ -292,6 +292,7 @@ document.addEventListener('DOMContentLoaded', function () {
               <td>
                 <span class="fw-bolder">${escapeHtml(item.print_type)}</span>
                 <div class="mt-25">${getDepartmentLabel(item.print_type)}</div>
+                ${item.notes ? `<div class="small text-muted mt-25"><strong>ملاحظة:</strong> ${escapeHtml(item.notes)}</div>` : ''}
               </td>
               <td>${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
               <td class="fw-bolder text-primary fs-6">${item.quantity}</td>

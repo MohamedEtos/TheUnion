@@ -25,6 +25,7 @@ class PrintInvoiceItem extends Model
         'status',
         'press_status',
         'image_path',
+        'notes',
     ];
 
     protected $appends = ['image_url'];

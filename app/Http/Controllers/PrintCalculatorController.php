@@ -165,6 +165,7 @@ class PrintCalculatorController extends Controller
             'unit_total' => ['required', 'numeric', 'min:0'],
             'grand_total' => ['required', 'numeric', 'min:0'],
             'image' => ['nullable', 'image', 'mimes:jpeg,png,jpg,gif,webp', 'max:5120'],
+            'notes' => ['nullable', 'string', 'max:1000'],
         ], [
             'operation_number.unique' => 'رقم العملية مستخدم بالفعل في فاتورة أخرى.',
         ]);
@@ -199,6 +200,7 @@ class PrintCalculatorController extends Controller
                 'unit_total' => $validated['unit_total'],
                 'grand_total' => $validated['grand_total'],
                 'image_path' => $imagePath,
+                'notes' => isset($validated['notes']) ? (trim($validated['notes']) ?: null) : null,
             ]);
 
             $this->recalculateInvoiceTotal($draft);

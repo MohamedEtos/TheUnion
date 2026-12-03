@@ -161,7 +161,10 @@ document.addEventListener('DOMContentLoaded', function () {
             <tr class="${isCompleted ? 'item-completed' : ''}">
               <td>${idx + 1}</td>
               <td>${imageCell}</td>
-              <td><span class="badge badge-light-primary">${escapeHtml(item.print_type)}</span></td>
+              <td>
+                <span class="badge badge-light-primary">${escapeHtml(item.print_type)}</span>
+                ${item.notes ? `<div class="small text-muted mt-25"><strong>ملاحظة:</strong> ${escapeHtml(item.notes)}</div>` : ''}
+              </td>
               <td class="fw-bolder">${fmt(item.length, 1)} × ${fmt(item.width, 1)} سم</td>
               <td>
                 <input
